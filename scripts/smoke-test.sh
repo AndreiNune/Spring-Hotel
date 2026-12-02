@@ -120,6 +120,12 @@ TEMP_ID="$(json '.id' "$TEMP_ROOM")"
 CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${AUTH[@]}" "$BASE_URL/rooms/$TEMP_ID")"
 [ "$CODE" = 204 ] || fail "DELETE quarto retornou $CODE"
 
+log "POST /auth/logout expira o cookie"
+CODE="$(curl -sS -D "$TMPDIR/logout.headers" -o /dev/null -w '%{http_code}' \
+  -b "$COOKIE_JAR" -c "$COOKIE_JAR" -X POST "$BASE_URL/auth/logout")"
+[ "$CODE" = 204 ] || fail "Logout deveria retornar 204, retornou $CODE"
+grep -qi '^set-cookie: hotel_auth=;' "$TMPDIR/logout.headers" || fail "Logout nao limpou o cookie"
+
 log "CORS preflight com credenciais"
 curl -sS -D "$TMPDIR/cors.headers" -o /dev/null -X OPTIONS "$BASE_URL/rooms" \
   -H 'Origin: http://localhost:5173' \
