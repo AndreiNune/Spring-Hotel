@@ -618,6 +618,31 @@ Alternativas sem cartão: **GitHub Codespaces** (roda `docker compose` e encamin
 
 Três caminhos, do mais simples ao mais independente.
 
+### 9.0 O que é um túnel e por que precisamos dele
+
+O backend inteiro (gateway, três serviços, MongoDB e RabbitMQ) roda dentro do Docker **na sua máquina** e escuta em `localhost:8080`. A Vercel está na internet e não tem como alcançar um `localhost` — esse endereço, para ela, é a própria máquina dela.
+
+Abrir a porta no roteador resolveria, mas exige IP fixo, redirecionamento de porta, lidar com o NAT do provedor e expor a máquina. O túnel faz o contrário: **um processo dentro da sua máquina abre uma conexão de saída** para o servidor do provedor (Cloudflare). Essa conexão fica aberta e multiplexada. Quando alguém acessa a URL pública, o provedor entrega a requisição por dentro dessa conexão já existente — não é uma conexão entrante na sua rede.
+
+```
+navegador
+   └─ HTTPS ─> Vercel (rewrite /api)
+                 └─ HTTPS ─> borda do Cloudflare
+                               └─ conexão já aberta (saída da sua máquina)
+                                    └─ cloudflared.exe
+                                         └─ http://localhost:8080 (gateway)
+                                              ├─ auth-service    → MongoDB
+                                              ├─ room-service    → RabbitMQ
+                                              └─ reservation-service
+```
+
+Consequências práticas:
+
+- não precisa abrir porta no roteador nem ter IP fixo;
+- a URL é **HTTPS de verdade**, então cookie `Secure` e `SameSite=None` funcionam;
+- a URL pública existe **só enquanto o processo está rodando** — fechou o terminal, acabou;
+- quem tem a URL alcança a porta 8080; a proteção continua sendo o JWT e as regras de perfil do gateway.
+
 ### 9.1 Pela internet, com túnel (recomendado)
 
 O backend roda na sua máquina, o frontend na Vercel, e o outro computador só abre o link da Vercel.
