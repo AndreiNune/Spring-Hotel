@@ -12,6 +12,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 | `reservation-service` | 8083 | Reservas, hóspedes, check-in/check-out |
 | `front` | 5173 | Frontend Vite; em produção é publicado na Vercel |
 
+**Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
 **Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
 
