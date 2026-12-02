@@ -14,12 +14,21 @@ public final class AccessRules {
     private AccessRules() {}
 
     public static boolean isPublic(HttpMethod method, String path) {
-        return HttpMethod.POST.equals(method)
-                && (path.equals("/auth/login") || path.equals("/auth/register"));
+        if (HttpMethod.OPTIONS.equals(method)) return true; // preflight CORS
+        if (path.startsWith("/fallback/")) return true; // resposta do circuit breaker
+        if (HttpMethod.GET.equals(method) && (path.equals("/actuator/health")
+                || path.startsWith("/actuator/health/"))) {
+            return true;
+        }
+        if (!HttpMethod.POST.equals(method)) return false;
+        return path.equals("/auth/login")
+                || path.equals("/auth/register")
+                || path.equals("/auth/logout");
     }
 
     public static Set<String> rolesFor(HttpMethod method, String path) {
         if (path.startsWith("/auth/users")) return ADMIN;
+        if (path.equals("/auth/me")) return ANY_AUTHENTICATED;
 
         if (path.startsWith("/rooms")) {
             return HttpMethod.GET.equals(method) ? ANY_AUTHENTICATED : ADMIN; // editar quartos: so ADMIN

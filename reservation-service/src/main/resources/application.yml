@@ -1,19 +1,39 @@
 server:
-  port: 8083
+  port: ${PORT:8083}
+
 spring:
   application:
     name: reservation-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/reservationdb
+      uri: ${MONGODB_URI:mongodb://localhost:27017/reservationdb}
       auto-index-creation: true
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    ssl:
+      enabled: ${RABBITMQ_SSL_ENABLED:false}
     listener:
       simple:
         concurrency: 5
         max-concurrency: 10
         default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 500ms
+          max-interval: 5s
+          multiplier: 2
+          max-attempts: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

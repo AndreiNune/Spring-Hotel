@@ -4,10 +4,11 @@ import com.hotel.gateway.security.AccessRules;
 import com.hotel.gateway.security.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -19,10 +20,16 @@ import reactor.core.publisher.Mono;
 import java.util.Set;
 
 @Component
-@RequiredArgsConstructor
 public class JwtAuthFilter implements GlobalFilter, Ordered {
 
     private final JwtService jwt;
+    private final String cookieName;
+
+    public JwtAuthFilter(JwtService jwt,
+                         @Value("${app.auth.cookie-name:hotel_auth}") String cookieName) {
+        this.jwt = jwt;
+        this.cookieName = cookieName;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -40,14 +47,14 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange.mutate().request(builder.build()).build());
         }
 
-        String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (header == null || !header.startsWith("Bearer ")) {
+        String token = resolveToken(request);
+        if (token == null || token.isBlank()) {
             return reject(exchange, HttpStatus.UNAUTHORIZED);
         }
 
         Claims claims;
         try {
-            claims = jwt.parse(header.substring(7));
+            claims = jwt.parse(token);
         } catch (JwtException | IllegalArgumentException e) {
             return reject(exchange, HttpStatus.UNAUTHORIZED);
         }
@@ -60,6 +67,20 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
         builder.header("X-User-Id", claims.getSubject()).header("X-User-Role", role);
         return chain.filter(exchange.mutate().request(builder.build()).build());
+    }
+
+    /**
+     * Bearer continua suportado (CLI, apps e fallback para browsers que
+     * bloqueiam cookie de terceiro). No navegador o cookie HttpOnly tem
+     * precedencia quando nao ha Authorization explicito.
+     */
+    private String resolveToken(ServerHttpRequest request) {
+        String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        HttpCookie cookie = request.getCookies().getFirst(cookieName);
+        return cookie == null ? null : cookie.getValue();
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status) {
