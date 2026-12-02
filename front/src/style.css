@@ -364,3 +364,19 @@ tbody tr:hover { background: #f4faf3; }
 /* ---------- histórico de canceladas ---------- */
 .reservation-card.cancelled { border-color: #e6e9e6; background: #fafbfa; }
 .reservation-card.cancelled h3 { color: #4b5563; }
+
+.modal.wide { width: min(720px, 100%); text-align: left; }
+.modal.wide h2, .modal.wide .modal-icon { text-align: center; }
+.history-list { display: grid; gap: 10px; margin: 0 0 20px; }
+.history-item {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfdfa;
+  font-size: 14px;
+}
+.history-item header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.history-item small { color: var(--muted); }
+.room-card .room-occupancy { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -174,13 +174,31 @@ curl -X POST http://localhost:8080/reservations/ID/guests \
   -d '{"name":"Maria Souza","document":"123.456.789-00"}'
 ```
 
-### Página de reservas canceladas
+### Filtros da página de reservas
 
-O histórico fica em `/canceladas`, separado das reservas ativas:
+Tudo fica em `/reservas`, com um filtro por vez:
 
-- mostra somente status `CANCELADA`, com quarto, período, total e quem reservou;
-- o hóspede vê as próprias canceladas; a equipe alterna entre **Minhas** e **Todas**;
-- reservas ativas, confirmadas e recusadas continuam em `/reservas`.
+| Filtro | Mostra | Quem vê |
+|---|---|---|
+| **Minhas reservas** | reservas criadas pelo usuário logado | todos |
+| **Todas** | todas as reservas do hotel | `ADMIN`/`RECEPCIONISTA` |
+| **Canceladas** | status `CANCELADA` | todos (hóspede vê as próprias) |
+| **Check-in** | status `CHECKIN` | todos (hóspede vê as próprias) |
+| **Check-out** | status `CHECKOUT` | todos (hóspede vê as próprias) |
+
+O padrão é **Todas** para a equipe e **Minhas reservas** para o hóspede. Ao chegar pelo botão *Reservar neste período*, o filtro continua ativo e a lista é reduzida ao quarto escolhido.
+
+Links antigos para `/canceladas` redirecionam para `/reservas?filtro=cancelled`.
+
+### Quartos para o administrador
+
+Para `ADMIN`, `/quartos` deixa de ser a tela de reserva e passa a ser a visão de inventário:
+
+- todos os quartos cadastrados, com ocupação (`Livre`, `Reservado (n)`, `Ocupado agora`, `Manutenção`);
+- períodos já reservados em cada quarto;
+- botão **Ver histórico**, que abre um modal com todas as reservas daquele quarto, das mais recentes para as mais antigas, com status, quem reservou, total, quantidade de hóspedes e motivo de recusa.
+
+O botão de reservar aparece apenas para hóspede e recepção; o histórico é exclusivo do `ADMIN`.
 
 ### De quem é a reserva
 
@@ -211,7 +229,7 @@ O link **Administração** só aparece para `ADMIN`; para hóspede e recepção 
    - diária `200`;
    - capacidade `2`;
    - status `DISPONIVEL`.
-3. Em **Quartos**, escolha check-in/check-out e clique em **Consultar livres**.
+3. Em **Quartos** (visão de inventário do admin), confira a ocupação e use **Ver histórico** para ver as reservas do quarto.
 4. Clique em **Reservar neste período**: a aplicação abre `/reservas` filtrada pelo quarto escolhido, com o painel **Confirmar reserva**.
 5. Confirme. A reserva nasce `PENDENTE` e vira `CONFIRMADA` em segundos.
 6. Na própria página do quarto, use **Adicionar hóspede**, preencha nome e documento.

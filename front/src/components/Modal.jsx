@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 const ICONS = { success: "✓", error: "!", info: "…" };
 
-export default function Modal({ open, tone = "success", title, message, details = [], onClose }) {
+export default function Modal({ open, tone = "success", title, message, details = [], onClose, size = "normal", children }) {
   useEffect(() => {
     if (!open) return undefined;
 
@@ -19,7 +19,7 @@ export default function Modal({ open, tone = "success", title, message, details 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
-        className={`modal ${tone}`}
+        className={`modal ${tone} ${size === "wide" ? "wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
@@ -41,6 +41,8 @@ export default function Modal({ open, tone = "success", title, message, details 
             ))}
           </dl>
         )}
+
+        {children}
 
         <button className="primary" type="button" onClick={onClose} autoFocus>
           Fechar

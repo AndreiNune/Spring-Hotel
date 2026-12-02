@@ -56,9 +56,8 @@ Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
 | Rota | Tela |
 |---|---|
 | `/login` | entrada e cadastro de hóspede |
-| `/quartos` | quartos, filtro por datas e botão de reservar |
-| `/reservas` | minhas reservas; a equipe pode alternar para todas |
-| `/canceladas` | histórico separado, só reservas canceladas |
+| `/quartos` | quartos com filtro de datas; ADMIN vê ocupação e histórico por quarto, demais veem o botão de reservar |
+| `/reservas` | filtros: minhas, todas (equipe), canceladas, check-in, check-out |
 | `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
 | `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 

@@ -20,8 +20,8 @@ export default function ReservationsPage() {
   const [busy, setBusy] = useState(false);
   const [guestFormFor, setGuestFormFor] = useState(null);
   const [modal, setModal] = useState(null);
-  // "mine" = reservas do usuario logado (quem fez a reserva); "all" = visao da equipe
-  const [scope, setScope] = useState("mine");
+  // Filtro unico da lista: minhas, todas, canceladas, check-in ou check-out
+  const [filter, setFilter] = useState(() => params.get("filtro") || (isStaff ? "all" : "mine"));
   const [users, setUsers] = useState([]);
 
   const load = useCallback(
@@ -53,6 +53,11 @@ export default function ReservationsPage() {
     load();
   }, [load, roomId]);
 
+  useEffect(() => {
+    const fromUrl = params.get("filtro");
+    if (fromUrl) setFilter(fromUrl);
+  }, [params]);
+
   const roomById = useMemo(() => new Map(rooms.map((room) => [room.id, room])), [rooms]);
   const selectedRoom = roomId ? roomById.get(roomId) : null;
 
@@ -66,12 +71,25 @@ export default function ReservationsPage() {
     return `Hóspede #${String(reservation.userId || "").slice(-6)}`;
   };
 
-  const byScope = scope === "mine"
-    ? reservations.filter((reservation) => reservation.userId === user?.id)
-    : reservations;
+  /** Cada filtro combina o dono (quando "minhas") com o status pedido. */
+  const byFilter = useMemo(() => {
+    const onlyMine = (reservation) => reservation.userId === user?.id;
+    switch (filter) {
+      case "mine":
+        return reservations.filter(onlyMine);
+      case "cancelled":
+        return reservations.filter((reservation) => reservation.status === "CANCELADA");
+      case "checkin":
+        return reservations.filter((reservation) => reservation.status === "CHECKIN");
+      case "checkout":
+        return reservations.filter((reservation) => reservation.status === "CHECKOUT");
+      default:
+        return reservations;
+    }
+  }, [reservations, filter, user]);
 
   // Somente as reservas do quarto escolhido quando a pagina vem do botao "Reservar".
-  const visible = roomId ? byScope.filter((reservation) => reservation.roomId === roomId) : byScope;
+  const visible = roomId ? byFilter.filter((reservation) => reservation.roomId === roomId) : byFilter;
 
   /** Espera a resposta assincrona do room-service (CONFIRMADA ou RECUSADA). */
   const waitForResult = async (id) => {
@@ -176,11 +194,25 @@ export default function ReservationsPage() {
     }
   };
 
+  const FILTERS = [
+    { id: "mine", label: "Minhas reservas" },
+    { id: "all", label: "Todas", staffOnly: true },
+    { id: "cancelled", label: "Canceladas" },
+    { id: "checkin", label: "Check-in" },
+    { id: "checkout", label: "Check-out" },
+  ].filter((item) => !item.staffOnly || isStaff);
+
+  const TITLES = {
+    mine: "Minhas reservas",
+    all: "Todas as reservas",
+    cancelled: "Reservas canceladas",
+    checkin: "Reservas em check-in",
+    checkout: "Reservas em check-out",
+  };
+
   const title = roomId
-    ? `Reservas do quarto ${selectedRoom?.number ?? roomLabel(roomId, roomById)}`
-    : scope === "mine"
-      ? "Minhas reservas"
-      : "Todas as reservas";
+    ? `Quarto ${selectedRoom?.number ?? roomLabel(roomId, roomById)} · ${TITLES[filter] ?? "Reservas"}`
+    : TITLES[filter] ?? "Reservas";
 
   return (
     <section className="panel">
@@ -190,24 +222,18 @@ export default function ReservationsPage() {
           <h1>{title}</h1>
         </div>
         <div className="heading-actions">
-          {isStaff && (
-            <div className="scope-switch" role="group" aria-label="Escopo das reservas">
+          <div className="scope-switch filter-chips" role="group" aria-label="Filtrar reservas">
+            {FILTERS.map((item) => (
               <button
+                key={item.id}
                 type="button"
-                className={scope === "mine" ? "active" : ""}
-                onClick={() => setScope("mine")}
+                className={filter === item.id ? "active" : ""}
+                onClick={() => setFilter(item.id)}
               >
-                Minhas reservas
+                {item.label}
               </button>
-              <button
-                type="button"
-                className={scope === "all" ? "active" : ""}
-                onClick={() => setScope("all")}
-              >
-                Todas
-              </button>
-            </div>
-          )}
+            ))}
+          </div>
           <button className="ghost" type="button" onClick={() => load()} disabled={loading}>
             Atualizar
           </button>
@@ -247,7 +273,11 @@ export default function ReservationsPage() {
         {loading && <p className="loading">Carregando reservas…</p>}
         {!loading && visible.length === 0 && (
           <p className="empty">
-            {roomId ? "Nenhuma reserva para este quarto." : "Nenhuma reserva encontrada."}
+            {roomId
+              ? "Nenhuma reserva para este quarto com este filtro."
+              : filter === "mine"
+                ? "Você ainda não fez reservas."
+                : "Nenhuma reserva encontrada com este filtro."}
           </p>
         )}
 
@@ -273,7 +303,7 @@ export default function ReservationsPage() {
                 <span>
                   Quarto: <strong>{roomLabel(reservation.roomId, roomById)}</strong>
                 </span>
-                {(isStaff || scope === "all") && (
+                {filter !== "mine" && (
                   <span>
                     Reservada por: <strong>{ownerLabel(reservation)}</strong>
                   </span>
