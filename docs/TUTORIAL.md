@@ -544,6 +544,31 @@ cloudflared tunnel --url http://localhost:8080
 # copie a URL gerada, algo como https://algum-nome-aleatorio.trycloudflare.com
 ```
 
+O `cloudflared` precisa estar instalado. No **Windows**, se aparecer
+`'cloudflared' não é reconhecido...`, escolha uma das opções:
+
+```powershell
+# opção 1 - winget (depois feche e reabra o PowerShell)
+winget install --id Cloudflare.cloudflared
+
+# opção 2 - executavel portatil, sem instalar
+curl.exe -L -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+.\cloudflared.exe tunnel --url http://localhost:8080
+
+# opção 3 - pelo proprio Docker, sem instalar nada no Windows
+docker run --rm -it cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:8080
+```
+
+No PowerShell, use `curl.exe` (com `.exe`): `curl` sozinho é um alias para `Invoke-WebRequest` e não aceita `-L -o`.
+
+Alternativa sem Cloudflare, usando o cliente SSH nativo do Windows 10/11:
+
+```powershell
+ssh -R 80:localhost:8080 nokey@localhost.run
+```
+
+O terminal imprime a URL pública (`https://xxxx.lhr.life`). A sessão fica aberta enquanto o comando estiver rodando.
+
 No `front/vercel.json`, aponte o rewrite para essa URL:
 
 ```json
