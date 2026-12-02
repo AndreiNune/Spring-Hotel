@@ -8,7 +8,7 @@
 
 O teste de fumaça sobe MongoDB, RabbitMQ e os quatro serviços com Docker Compose e chama **somente o gateway** (`http://localhost:8080`), exceto health checks internos. Assim, o resultado cobre também autenticação, autorização, roteamento e mensageria.
 
-**Validação executada:** o workflow [CI #46791383470](https://github.com/AndreiNune/Spring-Hotel/actions/runs/46791383470) passou em `Backend (Maven)`, `Frontend (Vite)` e `Docker + endpoints`. Portanto, os endpoints marcados como cobertos pelo smoke test foram efetivamente exercitados. Isso não significa que já exista um ambiente Render/Vercel publicado: o deploy depende das credenciais/secrets descritos em `docs/DEPLOY.md`.
+**Validação executada:** o workflow [CI #46792228938](https://github.com/AndreiNune/Spring-Hotel/actions/runs/46792228938) passou em `Backend (Maven)`, `Frontend (Vite)` e `Docker + endpoints`. Portanto, os endpoints marcados como cobertos pelo smoke test foram efetivamente exercitados, incluindo CORS com credenciais e o fallback `503` para `/reports`. Isso não significa que já exista um ambiente Render/Vercel publicado: o deploy depende das credenciais/secrets descritos em `docs/DEPLOY.md`.
 
 ## Entrada única
 

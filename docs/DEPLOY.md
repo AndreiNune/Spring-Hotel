@@ -47,6 +47,8 @@ O Render não fornece MongoDB nem RabbitMQ como banco gerenciado pelo Blueprint.
 
 `JWT_SECRET` é gerado uma vez e compartilhado entre auth e gateway. Não o altere depois sem invalidar as sessões existentes. `AUTH_COOKIE_SECURE=true` e `AUTH_COOKIE_SAME_SITE=None` já estão configurados.
 
+> Observação: serviços privados não usam o plano `free`; o Blueprint deixa o plano deles no padrão da Render. O gateway público está explicitamente em `plan: free`.
+
 > Os serviços `hotel-auth`, `hotel-room` e `hotel-reservation` são privados de propósito. Se fossem públicos, um cliente poderia chamar a porta do reservation diretamente e falsificar `X-User-Id`/`X-User-Role`, ignorando o gateway.
 
 ## 3. Deploy hooks do Render no GitHub
@@ -60,7 +62,7 @@ Para cada serviço, copie **Settings → Deploy Hook** e cadastre em **GitHub �
 | `RENDER_RESERVATION_DEPLOY_HOOK` |
 | `RENDER_GATEWAY_DEPLOY_HOOK` |
 
-O workflow dispara os quatro hooks depois de publicar as imagens Docker no GHCR. Cada chamada tem cinco tentativas com espera progressiva.
+O workflow dispara os quatro hooks depois de publicar as imagens Docker no GHCR. Cada chamada tem cinco tentativas com espera progressiva. O build/push das quatro imagens e os caminhos de skip por secrets ausentes foram validados no [Deploy #46792015771](https://github.com/AndreiNune/Spring-Hotel/actions/runs/46792015771).
 
 Em **Variables**, cadastre:
 
