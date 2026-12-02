@@ -48,6 +48,8 @@ O Render não fornece MongoDB nem RabbitMQ como banco gerenciado pelo Blueprint.
 `JWT_SECRET` é gerado uma vez e compartilhado entre auth e gateway. Não o altere depois sem invalidar as sessões existentes. `AUTH_COOKIE_SECURE=true` e `AUTH_COOKIE_SAME_SITE=None` já estão configurados.
 
 > Observação: serviços privados não usam o plano `free`; o Blueprint deixa o plano deles no padrão da Render. O gateway público está explicitamente em `plan: free`.
+>
+> O Render pode exigir um cartão apenas para **verificação de conta** (autorização de US$ 1, cancelada em seguida), mesmo em serviços gratuitos. Não há como pular essa etapa quando a conta é marcada. Para uma demonstração sem cartão, veja **Demo de um dia sem cartão** em `docs/TUTORIAL.md`.
 
 > Os serviços `hotel-auth`, `hotel-room` e `hotel-reservation` são privados de propósito. Se fossem públicos, um cliente poderia chamar a porta do reservation diretamente e falsificar `X-User-Id`/`X-User-Role`, ignorando o gateway.
 

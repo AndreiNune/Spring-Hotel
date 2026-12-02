@@ -403,11 +403,19 @@ git ls-tree --name-only origin/arena/af99bce0-spring-hotel | grep front
 ### Opção A: integração nativa da Vercel
 
 1. Na Vercel, clique em **Add New → Project** e importe o repositório.
-2. Configure:
-   - **Root Directory**: `front` (veja o aviso acima se não aparecer);
-   - **Framework Preset**: Vite;
-   - **Build Command**: `npm run build`;
-   - **Output Directory**: `dist`.
+2. Preencha exatamente assim:
+
+| Campo | Valor |
+|---|---|
+| **Project Name** | `spring-hotel` (qualquer nome) |
+| **Framework Preset** | `Vite` |
+| **Root Directory** | `front` (veja o aviso acima se não aparecer) |
+| **Build Command** | `npm run build` |
+| **Output Directory** | `dist` |
+| **Install Command** | `npm ci` |
+| **Environment Variables** | `VITE_API_BASE_URLS` = `/api,https://SEU-GATEWAY.onrender.com` |
+
+`/api` é o caminho same-origin que passa pelo rewrite; a segunda URL é o fallback direto (precisa estar em `APP_CORS_ALLOWED_ORIGINS` no gateway). Se preferir não usar fallback, deixe apenas `VITE_API_BASE_URLS=/api`.
 3. Em `front/vercel.json`, troque o destino do rewrite pela URL real do gateway:
 
 ```json
@@ -485,6 +493,46 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | Erro de conexão MongoDB | Revise URI, usuário, senha, nome do banco e Network Access |
 | CORS bloqueado na Vercel | Inclua a URL exata da Vercel em `APP_CORS_ALLOWED_ORIGINS` |
 | Porta ocupada | Pare o processo local ou altere o mapeamento no `docker-compose.yml` |
+
+## 8. Demo de um dia sem cartão
+
+Três fatos importantes antes de escolher o caminho:
+
+1. O Render **não cobra** por web services no plano `free`, mas em algumas contas ele pede um cartão apenas para verificação de identidade (uma autorização de US$ 1, cancelada em seguida). Não existe contorno oficial — se a conta for marcada, o serviço não é criado sem o cartão.
+2. Mesmo passando por isso, o `render.yaml` usa **serviços privados** (`pserv`) para auth, quartos e reservas, e eles **não têm plano gratuito**. Só o gateway é free.
+3. A Vercel não precisa de cartão para projetos de hobby.
+
+Para uma demonstração de um dia, o caminho mais barato é rodar o backend na sua máquina e expor por um túnel:
+
+```bash
+# 1. backend completo local
+docker compose up -d --build
+
+# 2. túnel público sem conta e sem cartão (Cloudflare quick tunnel)
+cloudflared tunnel --url http://localhost:8080
+# copie a URL gerada, algo como https://algum-nome-aleatorio.trycloudflare.com
+```
+
+No `front/vercel.json`, aponte o rewrite para essa URL:
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://algum-nome-aleatorio.trycloudflare.com/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+Na Vercel, defina `VITE_API_BASE_URLS=/api` e faça **Redeploy**. Como o navegador fala apenas com a Vercel (same-origin) e a Vercel encaminha para o túnel, cookie e CORS funcionam sem configuração extra.
+
+Cuidados da demo:
+
+- a URL do quick tunnel muda a cada execução: atualize `vercel.json` e faça redeploy;
+- mantenha o computador ligado com o `docker compose` rodando;
+- se usar o fallback direto (`VITE_API_BASE_URLS=/api,https://tunel...`), a origem da Vercel precisa estar em `APP_CORS_ALLOWED_ORIGINS`.
+
+Alternativas sem cartão: **GitHub Codespaces** (roda `docker compose` e encaminha a porta publicamente) ou **Railway** (crédito inicial de US$ 5).
 
 ## 8. Como testar o deploy
 
