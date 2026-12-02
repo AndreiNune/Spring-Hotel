@@ -20,6 +20,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 **Guia de testes para a apresentação (PDF):** [docs/Guia-Testes-Postman-Cookie-Deploy.pdf](docs/Guia-Testes-Postman-Cookie-Deploy.pdf) — roteiro no Postman, testes de cookie e de deploy automatizado.
 **Guia da máquina nova (PDF):** [docs/Guia-Maquina-Nova.pdf](docs/Guia-Maquina-Nova.pdf) — instalação do zero, subir o Docker, frontend, rede local e verificações.
 **Coleção do Postman:** [docs/postman/spring-hotel.postman_collection.json](docs/postman/spring-hotel.postman_collection.json) (19 requisições, com asserções e captura automática de token).
+**Concorrência e transações:** [docs/CONCORRENCIA.md](docs/CONCORRENCIA.md) — lock otimista, retry, idempotência e por que não há transação multi-documento.
 **Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
 
 ## Rodar tudo com Docker
