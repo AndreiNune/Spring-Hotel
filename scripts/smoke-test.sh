@@ -120,6 +120,18 @@ TEMP_ID="$(json '.id' "$TEMP_ROOM")"
 CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "${AUTH[@]}" "$BASE_URL/rooms/$TEMP_ID")"
 [ "$CODE" = 204 ] || fail "DELETE quarto retornou $CODE"
 
+log "CORS preflight com credenciais"
+curl -sS -D "$TMPDIR/cors.headers" -o /dev/null -X OPTIONS "$BASE_URL/rooms" \
+  -H 'Origin: http://localhost:5173' \
+  -H 'Access-Control-Request-Method: GET'
+grep -qi '^access-control-allow-origin: http://localhost:5173' "$TMPDIR/cors.headers" || fail "CORS sem origem permitida"
+grep -qi '^access-control-allow-credentials: true' "$TMPDIR/cors.headers" || fail "CORS sem credenciais"
+
+log "Fallback do gateway para servico inexistente (/reports)"
+CODE="$(curl -sS -o "$TMPDIR/fallback.json" -w '%{http_code}' "${AUTH[@]}" "$BASE_URL/reports/teste")"
+[ "$CODE" = 503 ] || fail "Fallback deveria retornar 503, retornou $CODE"
+jq -e '.status == 503' "$TMPDIR/fallback.json" >/dev/null || fail "Fallback sem JSON esperado"
+
 log "401 sem token e 403 com HOSPEDE"
 CODE="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/rooms")"
 [ "$CODE" = 401 ] || fail "GET /rooms sem token deveria retornar 401, retornou $CODE"
