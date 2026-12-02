@@ -1,0 +1,19 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: room-service
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/roomdb
+      auto-index-creation: true
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        concurrency: 5          # varias threads consumindo => a disputa acontece de verdade
+        max-concurrency: 10
+        default-requeue-rejected: false   # mensagem com erro nao fica em loop infinito

@@ -1,0 +1,20 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: auth-service
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/authdb
+      auto-index-creation: true
+
+jwt:
+  secret: troque-por-uma-chave-com-pelo-menos-32-caracteres
+  expiration-minutes: 120
+
+# Administrador criado automaticamente na primeira execucao
+app:
+  admin:
+    name: Administrador
+    email: admin@hotel.com
+    password: admin123
