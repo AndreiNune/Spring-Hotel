@@ -282,6 +282,35 @@ use reservationdb
 db.reservations.find().pretty()
 ```
 
+### Ver usuários cadastrados
+
+Pela API (precisa de um token de `ADMIN`):
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@hotel.com","password":"admin123"}' | jq -r .token)
+
+curl -s http://localhost:8080/auth/users -H "Authorization: Bearer $TOKEN" \
+  | jq -r '.[] | "\(.role)\t\(.email)\t\(.name)"'
+```
+
+Direto no banco (funciona mesmo sem subir a API):
+
+```bash
+docker compose exec mongo mongosh authdb --eval \
+  'db.users.find({}, {_id:0, name:1, email:1, role:1}).toArray()'
+```
+
+Ou no shell interativo:
+
+```javascript
+use authdb
+db.users.find({}, { name: 1, email: 1, role: 1 }).pretty()
+```
+
+> `GET /auth/users` é restrito a `ADMIN`; hóspede recebe `403`.
+
 ### O que é o MongoDB Atlas
 
 Atlas é o **MongoDB gerenciado na nuvem**, da própria MongoDB. Em vez de instalar e manter o banco numa máquina, você cria um cluster e recebe uma URI pronta (`mongodb+srv://...`). O Atlas cuida de backup, monitoramento, atualizações, réplicas e disponibilidade.
@@ -529,15 +558,38 @@ Troca de mensagens do sistema:
 | `hotel.events` | `reservation.checkedout` | `room.reservation.checkedout` | room-service |
 | `hotel.events` | `room.result` | `reservation.room.result` | reservation-service |
 
-### 9.1 Painel de gerenciamento
+### 9.1 Painel de gerenciamento (a página que mostra o Rabbit funcionando)
 
-<http://localhost:15672> (`guest` / `guest`).
+<http://localhost:15672> — usuário `guest`, senha `guest`. Sobe junto com o `docker compose` (imagem `rabbitmq:3-management-alpine`).
 
-Em **Queues and Streams** confira:
+O que olhar em cada aba:
 
-- as cinco filas existem;
-- cada uma tem **1 consumer** (`Consumers`), que é o serviço escutando;
-- `Ready`/`Unacked` voltam a zero depois que a mensagem é processada.
+| Aba | O que prova |
+|---|---|
+| **Overview** | gráfico de mensagens publicadas/entregues em tempo real e lista de nós |
+| **Connections** | uma conexão por serviço conectado (`room-service`, `reservation-service`) |
+| **Channels** | canais abertos nessas conexões |
+| **Exchanges** | exchange `hotel.events` do tipo `topic` e a taxa de publicação |
+| **Queues and Streams** | as cinco filas, com `Consumers`, `Ready`, `Unacked` e as taxas de entrada/saída |
+| **Admin** | usuários e vhosts do broker |
+
+Roteiro de 30 segundos para ver mensagem passando:
+
+1. Deixe o painel em **Queues and Streams**.
+2. Faça uma reserva (`POST /reservations` ou pela tela).
+3. Observe `room.reservation.requested` receber a mensagem (`Ready` sobe e volta a 0).
+4. Em seguida `reservation.room.result`, quando o quarto responde.
+5. A reserva muda de `PENDENTE` para `CONFIRMADA`.
+
+Para ler o conteúdo de uma mensagem sem perdê-la: entre na fila → **Get messages** → `Ack Mode: Nack message requeue true` → **Get Message(s)**. O JSON aparece e a mensagem volta para a fila.
+
+Pela API HTTP do painel (mesmas credenciais):
+
+```bash
+curl -s -u guest:guest http://localhost:15672/api/queues \
+  | jq -r '.[] | "\(.name) consumers=\(.consumers) ready=\(.messages_ready)"'
+curl -s -u guest:guest http://localhost:15672/api/exchanges/%2F/hotel.events | jq '.type, .message_stats'
+```
 
 ### 9.2 Linha de comando
 
