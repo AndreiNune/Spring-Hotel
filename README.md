@@ -15,6 +15,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 **Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
 **Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
+**Variáveis de ambiente (todas, com onde cadastrar):** [docs/ENV.md](docs/ENV.md).
 **Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
 
 ## Rodar tudo com Docker

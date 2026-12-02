@@ -384,6 +384,8 @@ Depois: `docker compose up -d --build`. O Docker Compose aplica o override autom
 
 ## 5. Vercel
 
+> Todas as variáveis do backend e do frontend, com padrão e origem de cada valor: [docs/ENV.md](ENV.md).
+
 ### Se a pasta `front` não aparecer em Root Directory
 
 A Vercel lista os diretórios da **branch de produção** do projeto, que por padrão é `main`. Nesta branch de trabalho a pasta `front` ainda não existe na `main` — o conteúdo está em `arena/af99bce0-spring-hotel`. Por isso o seletor aparece vazio ou sem `front`.

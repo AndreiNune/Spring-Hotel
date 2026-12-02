@@ -20,6 +20,8 @@ Navegador ── /api (mesma origem) ──> Vercel ── rewrite ──> hotel
 
 ## 1. Pré-requisitos externos
 
+> Lista completa de variáveis, com valores padrão e onde cadastrar cada uma: [docs/ENV.md](ENV.md).
+
 O Render não fornece MongoDB nem RabbitMQ como banco gerenciado pelo Blueprint. Crie:
 
 1. **MongoDB Atlas** (ou outro MongoDB acessível pelo Render). Libere o acesso de rede necessário e crie três URIs, uma por banco:
