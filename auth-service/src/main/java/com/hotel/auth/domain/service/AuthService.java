@@ -41,6 +41,10 @@ public class AuthService {
         return new AuthResult(tokens.generate(user), user.getId(), user.getName(), user.getRole());
     }
 
+    public User getById(String id) {
+        return users.findById(id).orElseThrow(InvalidCredentialsException::new);
+    }
+
     public List<User> listUsers() {
         return users.findAll();
     }

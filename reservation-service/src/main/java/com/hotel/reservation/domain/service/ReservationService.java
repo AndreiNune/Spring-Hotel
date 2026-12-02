@@ -76,7 +76,7 @@ public class ReservationService {
             reservations.save(r);
             return new Outcome(Kind.CONFIRMED, r);
         }
-        r.reject();
+        r.reject(result.reason());
         reservations.save(r);
         return new Outcome(Kind.REJECTED, r);
     }
@@ -113,13 +113,17 @@ public class ReservationService {
     // ---------------- hospedes: colocar / tirar ----------------
 
     public Reservation addGuest(String id, String name, String document, Requester who) {
-        requireStaff(who);
-        return mutate(id, r -> r.addGuest(name, document));
+        return mutate(id, r -> {
+            requireOwnerOrStaff(r, who);
+            r.addGuest(name, document);
+        });
     }
 
     public Reservation removeGuest(String id, String guestId, Requester who) {
-        requireStaff(who);
-        return mutate(id, r -> r.removeGuest(guestId));
+        return mutate(id, r -> {
+            requireOwnerOrStaff(r, who);
+            r.removeGuest(guestId);
+        });
     }
 
     // ---------------- helpers ----------------

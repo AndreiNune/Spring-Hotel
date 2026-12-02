@@ -18,6 +18,11 @@ public class MongoUserRepository implements UserRepository {
     private final SpringDataUserRepository mongo;
 
     @Override
+    public Optional<User> findById(String id) {
+        return mongo.findById(id).map(this::toDomain);
+    }
+
+    @Override
     public Optional<User> findByEmail(String email) {
         return mongo.findByEmail(email).map(this::toDomain);
     }

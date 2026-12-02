@@ -52,6 +52,7 @@ public class MongoReservationRepository implements ReservationRepository {
         d.setCheckOut(r.getCheckOut());
         d.setTotalValue(r.getTotalValue());
         d.setRoomCapacity(r.getRoomCapacity());
+        d.setRejectionReason(r.getRejectionReason());
         d.setStatus(r.getStatus());
         d.setGuests(r.getGuests().stream()
                 .map(g -> new GuestDocument(g.id(), g.name(), g.document()))
@@ -63,6 +64,7 @@ public class MongoReservationRepository implements ReservationRepository {
         List<Guest> guests = d.getGuests() == null ? List.of()
                 : d.getGuests().stream().map(g -> new Guest(g.getId(), g.getName(), g.getDocument())).toList();
         return new Reservation(d.getId(), d.getVersion(), d.getUserId(), d.getRoomId(), d.getCheckIn(),
-                d.getCheckOut(), d.getTotalValue(), d.getRoomCapacity(), d.getStatus(), guests);
+                d.getCheckOut(), d.getTotalValue(), d.getRoomCapacity(), d.getRejectionReason(), d.getStatus(),
+                guests);
     }
 }

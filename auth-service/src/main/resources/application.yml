@@ -1,20 +1,36 @@
 server:
-  port: 8081
+  port: ${PORT:8081}
+
 spring:
   application:
     name: auth-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/authdb
+      uri: ${MONGODB_URI:mongodb://localhost:27017/authdb}
       auto-index-creation: true
 
 jwt:
-  secret: troque-por-uma-chave-com-pelo-menos-32-caracteres
-  expiration-minutes: 120
+  secret: ${JWT_SECRET:troque-por-uma-chave-com-pelo-menos-32-caracteres}
+  expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}
 
-# Administrador criado automaticamente na primeira execucao
 app:
+  auth:
+    cookie-name: ${AUTH_COOKIE_NAME:hotel_auth}
+    # Em producao: true + SameSite=None. Em HTTP local: false + Lax.
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+    cookie-same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    cookie-domain: ${AUTH_COOKIE_DOMAIN:}
   admin:
-    name: Administrador
-    email: admin@hotel.com
-    password: admin123
+    name: ${APP_ADMIN_NAME:Administrador}
+    email: ${APP_ADMIN_EMAIL:admin@hotel.com}
+    password: ${APP_ADMIN_PASSWORD:admin123}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

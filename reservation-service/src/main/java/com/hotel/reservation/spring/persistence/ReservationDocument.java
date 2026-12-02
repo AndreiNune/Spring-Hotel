@@ -32,6 +32,7 @@ public class ReservationDocument {
     private LocalDate checkOut;
     private BigDecimal totalValue;
     private Integer roomCapacity;
+    private String rejectionReason;
     private ReservationStatus status;
     private List<GuestDocument> guests = new ArrayList<>();
 }

@@ -1,89 +1,141 @@
-# Hotel - Microsservicos (Spring Boot + MongoDB + RabbitMQ)
+# Spring Hotel
 
-| Servico | Porta | Banco |
-|---|---|---|
-| gateway-service | 8080 | - |
-| auth-service | 8081 | MongoDB `authdb` |
-| room-service | 8082 | MongoDB `roomdb` |
-| reservation-service | 8083 | MongoDB `reservationdb` |
+Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway reativo, frontend React (Vite) e deploy em Render/Vercel.
 
-Pre-requisitos instalados na maquina (sem Docker): **Java 21, Maven, MongoDB (porta 27017), RabbitMQ (5672)**.
+## Serviços
 
-## Estrutura de cada servico
+| Serviço | Porta local | Função |
+|---|---:|---|
+| `gateway-service` | 8080 | Entrada única, CORS, JWT por cookie/Bearer, autorização, retry e circuit breaker |
+| `auth-service` | 8081 | Usuários, login, cookie HttpOnly e emissão de JWT |
+| `room-service` | 8082 | Quartos, disponibilidade e lock otimista das reservas |
+| `reservation-service` | 8083 | Reservas, hóspedes, check-in/check-out |
+| `front` | 5173 | Frontend React + Vite com páginas separadas; em produção é publicado na Vercel |
+
+**Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
+**Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
+**Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
+**Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
+
+## Rodar tudo com Docker
+
+Pré-requisito: Docker com Compose.
+
+> O `docker-compose.yml` existe apenas na branch de trabalho `arena/af99bce0-spring-hotel` até o merge na `main`. Na `main`, o comando abaixo falha com `no configuration file provided: not found`.
+
+```bash
+git checkout arena/af99bce0-spring-hotel   # branch de trabalho
+ls -1 docker-compose.yml                    # confirma que o arquivo está aqui
+
+docker compose up -d --build
+
+# Linux/macOS/Git Bash (requer curl e jq)
+bash scripts/smoke-test.sh http://localhost:8080
+
+# Windows/PowerShell ou qualquer sistema com Node 18+ (sem curl, jq ou WSL)
+node scripts/smoke-test.mjs http://localhost:8080
 ```
-src/main/java/com/hotel/<servico>/
-├── domain/                  <- regras de negocio, Java puro (sem Spring)
-│   ├── model/               entidades e enums
-│   ├── repository/          interfaces (portas)
-│   ├── service/             servicos de dominio (+ OptimisticRetry)
-│   ├── event/               eventos trocados pelo RabbitMQ
-│   ├── exception/
-│   └── port/                (outras portas, ex.: EventPublisher)
-└── spring/                  <- tudo que depende de framework
-    ├── controller/          REST
-    ├── dto/                 request/response
-    ├── persistence/         documentos MongoDB + adaptadores dos repositorios
-    ├── messaging/           listeners e publisher do RabbitMQ
-    ├── config/              beans, RabbitConfig
-    └── handler/             tratamento de erros
+
+- Gateway: `http://localhost:8080`
+- RabbitMQ: `http://localhost:15672` (`guest`/`guest`)
+- Login inicial: `admin@hotel.com` / `admin123`
+
+Para derrubar: `docker compose down -v`.
+
+## Rodar o frontend
+
+```bash
+cd front
+cp .env.example .env
+npm ci
+npm run dev
 ```
 
-## Como rodar (nesta ordem, um terminal por servico)
-    cd auth-service        && mvn spring-boot:run
-    cd room-service        && mvn spring-boot:run
-    cd reservation-service && mvn spring-boot:run
-    cd gateway-service     && mvn spring-boot:run
+Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
 
-## Login de administrador
-Criado automaticamente na primeira execucao do auth-service (veja `application.yml`):
-**admin@hotel.com / admin123**
+| Rota | Tela |
+|---|---|
+| `/login` | entrada e cadastro de hóspede |
+| `/quartos` | quartos com filtro de datas; ADMIN vê ocupação e histórico por quarto, demais veem o botão de reservar |
+| `/reservas` | filtros: minhas, todas (equipe), canceladas, check-in, check-out |
+| `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
+| `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 
-## Quem pode o que (regras no gateway)
-| Acao | HOSPEDE | RECEPCIONISTA | ADMIN |
-|---|:-:|:-:|:-:|
-| Ver quartos / disponibilidade | x | x | x |
-| Criar, editar, remover quartos | | | x |
-| Criar reserva, ver as proprias, cancelar a propria | x | x | x |
-| Ver todas as reservas, cancelar qualquer uma | | x | x |
-| Check-in / check-out | | x | x |
-| Colocar / tirar hospedes | | x | x |
-| Criar usuarios (admin/recepcionista) | | | x |
+As reservas exibem um modal com o desfecho: concluída, recusada (com o motivo devolvido pelo `room-service`) ou em processamento. O cadastro de quarto também abre um modal de sucesso ou de erro.
 
-## Teste rapido (tudo via gateway)
-    # 1. login admin
-    curl -s -X POST localhost:8080/auth/login -H 'Content-Type: application/json' \
-      -d '{"email":"admin@hotel.com","password":"admin123"}'
-    # guarde o token:  TOKEN=...
+A reserva pertence a **quem a criou**: o hóspede só vê as próprias reservas (feitas, canceladas ou recusadas); a equipe alterna entre **Minhas reservas** e **Todas**, com a indicação de quem reservou.
 
-    # 2. criar quarto (capacidade = maximo de hospedes)
-    curl -X POST localhost:8080/rooms -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-      -d '{"number":"101","type":"CASAL","dailyRate":200,"capacity":2}'
+O dono da reserva também cadastra os próprios acompanhantes (`name` + `document`), com limite de capacidade do quarto. Para quem não é da equipe o documento volta mascarado (`***.***.***-00`); a recepção vê o valor completo.
 
-    # 3. editar quarto (ex.: aumentar capacidade para 3)
-    curl -X PUT localhost:8080/rooms/ID_DO_QUARTO -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-      -d '{"number":"101","type":"CASAL","dailyRate":220,"capacity":3}'
+A interface usa paleta de primavera (verde folha, flor de cerejeira e sol de manhã), e a tela de login traz um convite ao hóspede em vez de detalhes técnicos da sessão.
 
-    # 4. tem quartos livres?
-    curl "localhost:8080/rooms/availability?checkIn=2026-12-20&checkOut=2026-12-25&type=CASAL" \
-      -H "Authorization: Bearer $TOKEN"
+Acesse `http://localhost:5173`. O proxy `/api` do Vite encaminha para o gateway em `http://localhost:8080`.
 
-    # 5. reservar (fica PENDENTE e vira CONFIRMADA em instantes)
-    curl -X POST localhost:8080/reservations -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-      -d '{"roomId":"ID_DO_QUARTO","checkIn":"2026-12-20","checkOut":"2026-12-25"}'
+## Autenticação e cookies
 
-    # 6. colocar / tirar hospedes
-    curl -X POST localhost:8080/reservations/ID_RESERVA/guests -H "Authorization: Bearer $TOKEN" \
-      -H 'Content-Type: application/json' -d '{"name":"Maria Silva","document":"123.456.789-00"}'
-    curl -X DELETE localhost:8080/reservations/ID_RESERVA/guests/ID_HOSPEDE -H "Authorization: Bearer $TOKEN"
+- Login: `POST /auth/login` devolve o token no JSON **e** grava o cookie `hotel_auth` HttpOnly.
+- O gateway aceita `Authorization: Bearer <token>` ou o cookie.
+- Produção usa `Secure` + `SameSite=None`; o rewrite same-origin da Vercel evita bloqueio de cookie de terceiro.
+- O frontend mantém fallback Bearer em `sessionStorage` para navegadores que bloqueiam cookies de terceiro.
+- Logout: `POST /auth/logout` expira o cookie.
 
-    # 7. check-in e check-out (check-in exige ao menos 1 hospede)
-    curl -X POST localhost:8080/reservations/ID_RESERVA/check-in  -H "Authorization: Bearer $TOKEN"
-    curl -X POST localhost:8080/reservations/ID_RESERVA/check-out -H "Authorization: Bearer $TOKEN"
+## Fallback e retry
 
-## Provar o lock otimista (para a apresentacao)
-    cd room-service        && mvn test   # 10 threads disputam o mesmo quarto: so 1 confirma
-    cd reservation-service && mvn test   # 10 threads adicionam hospedes (capacidade 2): so 2 entram
-Para ver o problema: em `RoomDocument` remova `@Version` e rode o teste de novo
-(varias reservas serao confirmadas = overbooking).
+- **Gateway**: retry de `GET`/`HEAD` com backoff e circuit breaker com resposta `503` JSON quando um serviço cai.
+- **Frontend**: retry com backoff para métodos seguros e fallback entre URLs separadas por vírgula em `VITE_API_BASE_URLS`.
+- **RabbitMQ**: retry dos listeners com backoff. O lock otimista (`@Version`) já possui retry de concorrência.
+- POST de reserva não é repetido automaticamente, para não duplicar reserva.
 
-Os testes precisam do MongoDB no ar. Painel do RabbitMQ: http://localhost:15672 (guest/guest).
+## Desenvolvimento sem Docker
+
+Pré-requisitos: Java 21, Maven, MongoDB em `27017` e RabbitMQ em `5672`.
+
+```bash
+# na raiz: compila e testa todos os módulos (MongoDB/RabbitMQ precisam estar no ar)
+mvn verify
+
+# ou um serviço por terminal
+cd auth-service        && mvn spring-boot:run
+cd room-service        && mvn spring-boot:run
+cd reservation-service && mvn spring-boot:run
+cd gateway-service     && mvn spring-boot:run
+```
+
+## Teste rápido pelo gateway
+
+```bash
+curl -c cookies.txt -X POST localhost:8080/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@hotel.com","password":"admin123"}'
+
+# Com cookie (ou use -H "Authorization: Bearer TOKEN")
+curl -b cookies.txt localhost:8080/rooms
+
+curl -b cookies.txt -X POST localhost:8080/rooms \
+  -H 'Content-Type: application/json' \
+  -d '{"number":"101","type":"CASAL","dailyRate":200,"capacity":2}'
+
+curl -b cookies.txt -X POST localhost:8080/reservations \
+  -H 'Content-Type: application/json' \
+  -d '{"roomId":"ID_DO_QUARTO","checkIn":"2026-12-20","checkOut":"2026-12-25"}'
+```
+
+Consulte [docs/API.md](docs/API.md) para todos os contratos e regras de acesso.
+
+## Provar o lock otimista
+
+```bash
+cd room-service        && mvn test   # 10 threads disputam o mesmo quarto: só 1 confirma
+cd reservation-service && mvn test   # 10 threads adicionam hóspedes (capacidade 2): só 2 entram
+```
+
+Os testes de concorrência precisam do MongoDB no ar. Para observar overbooking, remova `@Version` de `RoomDocument` e rode o teste novamente.
+
+## CI/CD
+
+- `.github/workflows/ci.yml`: Maven, frontend e teste de fumaça completo com Docker.
+- `.github/workflows/deploy.yml`: imagens no GHCR, deploy hooks do Render com retry e deploy do frontend na Vercel.
+- `render.yaml`: Blueprint do Render (gateway público + serviços privados).
+- `front/vercel.json`: rewrite same-origin de `/api/*` para o gateway.
+
+Os secrets e variables necessários estão documentados em [docs/DEPLOY.md](docs/DEPLOY.md).
