@@ -12,13 +12,29 @@ O ambiente local não exige Java, Maven, MongoDB ou RabbitMQ instalados: tudo so
 
 ## 2. Subir o backend completo com Docker
 
+> **Atenção:** enquanto o trabalho não for mesclado na `main`, o `docker-compose.yml`, o `pom.xml` raiz, os `Dockerfile` e o `scripts/smoke-test.sh` existem **somente** na branch `arena/af99bce0-spring-hotel`. Clonar o repositório e rodar `docker compose` direto na `main` produz o erro `no configuration file provided: not found`.
+
 ```bash
 git clone https://github.com/AndreiNune/Spring-Hotel.git
 cd Spring-Hotel
 git checkout arena/af99bce0-spring-hotel
 
+# Confira antes de subir: a branch precisa ser a de trabalho
+# e os arquivos precisam aparecer na listagem
+pwd
+git branch --show-current
+ls -1 docker-compose.yml scripts/smoke-test.sh
+
 docker compose up -d --build
 docker compose ps
+```
+
+Se `ls` reclamar que o arquivo não existe, você está na pasta errada ou na branch errada. Volte para o diretório que contém o `docker-compose.yml` (`cd ..`) ou refaça o `git checkout` acima.
+
+Alternativa, quando o arquivo está em outro diretório:
+
+```bash
+docker compose -f /caminho/para/Spring-Hotel/docker-compose.yml up -d --build
 ```
 
 Serviços disponíveis:
@@ -222,6 +238,7 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 
 | Sintoma | O que fazer |
 |---|---|
+| `no configuration file provided: not found` | Você não está na pasta que contém o `docker-compose.yml`, ou está na `main`, que ainda não tem esse arquivo. Rode `pwd`, `git branch --show-current` e `ls docker-compose.yml`; se necessário, `git checkout arena/af99bce0-spring-hotel` |
 | `docker compose up` não fica saudável | Rode `docker compose ps` e `docker compose logs --no-color` |
 | Login retorna `401` | Confira admin/senha e se `JWT_SECRET` é igual no auth e gateway |
 | `/auth/me` retorna `401` após login | Confira cookie, CORS com credenciais e o rewrite `/api` |

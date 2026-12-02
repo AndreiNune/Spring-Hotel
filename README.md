@@ -20,7 +20,12 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 
 Pré-requisito: Docker com Compose.
 
+> O `docker-compose.yml` existe apenas na branch de trabalho `arena/af99bce0-spring-hotel` até o merge na `main`. Na `main`, o comando abaixo falha com `no configuration file provided: not found`.
+
 ```bash
+git checkout arena/af99bce0-spring-hotel   # branch de trabalho
+ls -1 docker-compose.yml                    # confirma que o arquivo está aqui
+
 docker compose up -d --build
 bash scripts/smoke-test.sh http://localhost:8080   # requer curl e jq
 ```
