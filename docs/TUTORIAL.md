@@ -621,7 +621,9 @@ ssh -R 80:localhost:8080 nokey@localhost.run
 npx localtunnel --port 8080
 ```
 
-O `localtunnel` mostra uma página pedindo "tunnel password"; ela é o seu IP público (`curl.exe ifconfig.me`).
+O `localtunnel` mostra uma página pedindo "tunnel password". Ela quer o **IPv4 público** da máquina que abriu o túnel (`curl.exe ifconfig.me`) — o campo vem preenchido com IPv6 e por isso aparece "endpoint IP is not correct". Digite o IPv4 mostrado em "This tunnel is hosted by".
+
+> Atenção: essa página de aviso **quebra o rewrite da Vercel**, porque a Vercel recebe HTML em vez de JSON. O `localtunnel` serve para abrir o backend direto no navegador, não para o frontend publicado. Para o frontend na Vercel, use `cloudflared` ou `localhost.run`, que não têm interstitial.
 
 ### 9.2 Pela rede local (sem internet)
 
