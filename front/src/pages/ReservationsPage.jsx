@@ -254,7 +254,8 @@ export default function ReservationsPage() {
         {visible.map((reservation) => {
           const owner = isStaff || reservation.userId === user?.id;
           const canCancel = owner && CANCELLABLE.includes(reservation.status);
-          const canEditGuests = isStaff && GUEST_EDITABLE.includes(reservation.status);
+          // o dono da reserva tambem pode cadastrar os acompanhantes da propria estadia
+          const canEditGuests = owner && GUEST_EDITABLE.includes(reservation.status);
 
           return (
             <article className="reservation-card" key={reservation.id}>

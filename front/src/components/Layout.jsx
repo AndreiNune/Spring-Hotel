@@ -24,6 +24,9 @@ export default function Layout() {
           <NavLink to="/reservas" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
             Reservas
           </NavLink>
+          <NavLink to="/canceladas" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
+            Canceladas
+          </NavLink>
           {isAdmin && (
             <NavLink to="/admin" className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
               Administração

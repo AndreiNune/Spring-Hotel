@@ -3,6 +3,8 @@
 set -euo pipefail
 
 BASE_URL="${1:-http://localhost:8080}"
+# Origem do teste de CORS: SMOKE_ORIGIN=https://seu-front.vercel.app bash scripts/smoke-test.sh URL
+SMOKE_ORIGIN="${SMOKE_ORIGIN:-http://localhost:5173}"
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 COOKIE_JAR="$TMPDIR/cookies.txt"
@@ -128,9 +130,9 @@ grep -qi '^set-cookie: hotel_auth=;' "$TMPDIR/logout.headers" || fail "Logout na
 
 log "CORS preflight com credenciais"
 curl -sS -D "$TMPDIR/cors.headers" -o /dev/null -X OPTIONS "$BASE_URL/rooms" \
-  -H 'Origin: http://localhost:5173' \
+  -H "Origin: $SMOKE_ORIGIN" \
   -H 'Access-Control-Request-Method: GET'
-grep -qi '^access-control-allow-origin: http://localhost:5173' "$TMPDIR/cors.headers" || fail "CORS sem origem permitida"
+grep -qi "^access-control-allow-origin: $SMOKE_ORIGIN" "$TMPDIR/cors.headers" || fail "CORS sem origem permitida ($SMOKE_ORIGIN)"
 grep -qi '^access-control-allow-credentials: true' "$TMPDIR/cors.headers" || fail "CORS sem credenciais"
 
 log "Fallback do gateway para servico inexistente (/reports)"
@@ -172,6 +174,26 @@ curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
   | jq -e --arg id "$GUEST_RES_ID" 'any(.[]; .id == $id)' >/dev/null || fail "Reserva do HOSPEDE nao aparece na lista"
 curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
   | jq -e --arg uid "$GUEST_USER_ID" 'all(.[]; .userId == $uid)' >/dev/null || fail "HOSPEDE viu reservas de outros usuarios"
+
+log "HOSPEDE gerencia acompanhantes da propria reserva e ve documento mascarado"
+GUEST_ADD="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
+  -d '{"name":"Acompanhante Teste","document":"123.456.789-00"}' \
+  "$BASE_URL/reservations/$GUEST_RES_ID/guests")"
+MASKED="$(jq -er '.guests[] | select(.name == "Acompanhante Teste") | .document' <<<"$GUEST_ADD")"
+[[ "$MASKED" == *"*"* ]] || fail "Documento deveria vir mascarado para o hospede, veio $MASKED"
+FULL="$(curl -fsS "${AUTH[@]}" "$BASE_URL/reservations/$GUEST_RES_ID" \
+  | jq -er '.guests[] | select(.name == "Acompanhante Teste") | .document')"
+[ "$FULL" = "123.456.789-00" ] || fail "Equipe deveria ver o documento completo, veio $FULL"
+
+log "Outro hospede nao pode mexer na reserva alheia"
+INTRUDER_EMAIL="intruso-$(date +%s%N)@hotel.com"
+curl -fsS "${JSON[@]}" -d "{\"name\":\"Intruso Teste\",\"email\":\"$INTRUDER_EMAIL\",\"password\":\"123456\"}" \
+  "$BASE_URL/auth/register" >/dev/null
+INTRUDER_TOKEN="$(curl -fsS "${JSON[@]}" -d "{\"email\":\"$INTRUDER_EMAIL\",\"password\":\"123456\"}" \
+  "$BASE_URL/auth/login" | jq -er '.token')"
+CODE="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $INTRUDER_TOKEN" "${JSON[@]}" \
+  -d '{"name":"Nao Deveria","document":"999"}' "$BASE_URL/reservations/$GUEST_RES_ID/guests")"
+[ "$CODE" = 403 ] || fail "Terceiro deveria receber 403 ao incluir acompanhante, retornou $CODE"
 
 log "Reserva duplicada no mesmo periodo e recusada com motivo"
 DUP="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \

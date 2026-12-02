@@ -360,3 +360,7 @@ tbody tr:hover { background: #f4faf3; }
   .nav { order: 3; width: 100%; }
   .session { margin-left: auto; }
 }
+
+/* ---------- histórico de canceladas ---------- */
+.reservation-card.cancelled { border-color: #e6e9e6; background: #fafbfa; }
+.reservation-card.cancelled h3 { color: #4b5563; }

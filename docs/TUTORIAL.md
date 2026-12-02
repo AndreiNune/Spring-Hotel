@@ -157,6 +157,31 @@ Motivos possíveis, exibidos no modal e na lista de reservas:
 
 A tela **Quartos** também ajuda a evitar a recusa: mostra os períodos já reservados de cada quarto e desabilita o botão quando as datas escolhidas se sobrepõem.
 
+### Acompanhantes e documento (LGPD)
+
+O **documento** é a identificação do hóspede que vai ocupar o quarto (CPF, RG ou passaporte), em texto livre, sem validação de dígito.
+
+- quem pode cadastrar/remover acompanhantes: a equipe (`ADMIN`/`RECEPCIONISTA`) **e o dono da reserva** — o hóspede cuida dos próprios acompanhantes;
+- só é permitido em reservas `CONFIRMADA` ou `CHECKIN`;
+- limite de acompanhantes = capacidade do quarto; documento repetido na mesma reserva é recusado;
+- **privacidade**: para quem não é da equipe, o documento volta **mascarado** (`123.456.789-00` → `***.***.***-00`). A equipe vê o valor completo.
+
+```bash
+# hóspede adicionando o próprio acompanhante
+curl -X POST http://localhost:8080/reservations/ID/guests \
+  -H "Authorization: Bearer TOKEN_DO_HOSPEDE" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Maria Souza","document":"123.456.789-00"}'
+```
+
+### Página de reservas canceladas
+
+O histórico fica em `/canceladas`, separado das reservas ativas:
+
+- mostra somente status `CANCELADA`, com quarto, período, total e quem reservou;
+- o hóspede vê as próprias canceladas; a equipe alterna entre **Minhas** e **Todas**;
+- reservas ativas, confirmadas e recusadas continuam em `/reservas`.
+
 ### De quem é a reserva
 
 O dono da reserva é **quem fez a reserva** (`userId` gravado na criação), não o quarto nem o perfil que estiver logado depois:
@@ -414,7 +439,135 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | CORS bloqueado na Vercel | Inclua a URL exata da Vercel em `APP_CORS_ALLOWED_ORIGINS` |
 | Porta ocupada | Pare o processo local ou altere o mapeamento no `docker-compose.yml` |
 
-## 8. Windows
+## 8. Como testar o deploy
+
+Teste em camadas, da mais barata para a mais cara.
+
+### 8.1 Local (antes de qualquer push)
+
+```bash
+docker compose up -d --build
+node scripts/smoke-test.mjs http://localhost:8080
+```
+
+### 8.2 CI (o mesmo teste, no GitHub)
+
+O workflow `CI` roda Maven, build do frontend, sobe o Docker Compose e executa os dois testes de fumaça. Para disparar sem push:
+
+```bash
+gh workflow run CI --ref arena/af99bce0-spring-hotel
+gh run watch
+```
+
+### 8.3 Serviços no Render
+
+```bash
+# health de cada serviço público
+curl -s https://SEU-GATEWAY.onrender.com/actuator/health
+
+# o teste completo contra a API publicada
+node scripts/smoke-test.mjs https://SEU-GATEWAY.onrender.com
+```
+
+O teste de fumaça valida o CORS com credenciais usando `http://localhost:5173`. Em produção, informe a origem real:
+
+```bash
+SMOKE_ORIGIN=https://SEU-PROJETO.vercel.app node scripts/smoke-test.mjs https://SEU-GATEWAY.onrender.com
+```
+
+Para isso `APP_CORS_ALLOWED_ORIGINS` no gateway precisa conter essa mesma origem.
+
+> O plano gratuito do Render hiberna: a primeira chamada pode demorar. O script espera até 3 minutos pelo health.
+
+### 8.4 Frontend na Vercel
+
+1. Abra a URL publicada e faça login.
+2. Recarregue a página: a sessão deve continuar (cookie HttpOnly via rewrite `/api`).
+3. Reserve um quarto e confirme o modal de resultado.
+4. Abra **DevTools → Network**: as chamadas devem ir para `/api/...` no mesmo domínio, com `200/201/202`.
+5. Abra **Application → Cookies**: `hotel_auth` com `HttpOnly`, `Secure` e `SameSite=None`.
+
+### 8.5 Checklist de aceite
+
+| Item | Como verificar |
+|---|---|
+| API no ar | `GET /actuator/health` → `{"status":"UP"}` |
+| Segurança | `GET /rooms` sem token → `401`; `POST /rooms` como hóspede → `403` |
+| Reserva assíncrona | reserva nasce `PENDENTE` e vira `CONFIRMADA` |
+| Recusa explicada | reserva duplicada vira `RECUSADA` com `rejectionReason` |
+| Cookie | login grava `hotel_auth`; logout expira |
+| CORS | preflight de `OPTIONS /rooms` com a origem do front |
+| Frontend | refresh em `/reservas` e `/canceladas` não dá 404 |
+
+## 9. Como testar o RabbitMQ
+
+Troca de mensagens do sistema:
+
+| Exchange | Routing key | Fila | Consumidor |
+|---|---|---|---|
+| `hotel.events` | `reservation.requested` | `room.reservation.requested` | room-service |
+| `hotel.events` | `reservation.cancelled` | `room.reservation.cancelled` | room-service |
+| `hotel.events` | `reservation.checkedin` | `room.reservation.checkedin` | room-service |
+| `hotel.events` | `reservation.checkedout` | `room.reservation.checkedout` | room-service |
+| `hotel.events` | `room.result` | `reservation.room.result` | reservation-service |
+
+### 9.1 Painel de gerenciamento
+
+<http://localhost:15672> (`guest` / `guest`).
+
+Em **Queues and Streams** confira:
+
+- as cinco filas existem;
+- cada uma tem **1 consumer** (`Consumers`), que é o serviço escutando;
+- `Ready`/`Unacked` voltam a zero depois que a mensagem é processada.
+
+### 9.2 Linha de comando
+
+```bash
+# filas, mensagens paradas e consumidores conectados
+docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers
+
+# exchange e ligações
+docker compose exec rabbitmq rabbitmqctl list_bindings source_name destination_name routing_key
+```
+
+Resultado esperado: todas as filas com `1` consumer e `0` mensagens quando o sistema está ocioso.
+
+### 9.3 Teste funcional (o mais confiável)
+
+```bash
+# 1. reserva nova
+curl -s -X POST http://localhost:8080/reservations \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"roomId":"ID_DO_QUARTO","checkIn":"2026-12-20","checkOut":"2026-12-22"}'
+
+# 2. em alguns segundos o status deve mudar
+curl -s http://localhost:8080/reservations/ID_DA_RESERVA -H "Authorization: Bearer $TOKEN"
+```
+
+Se o status sair de `PENDENTE` para `CONFIRMADA`, o caminho completo funcionou: reserva → exchange → fila → room-service → `room.result` → reservation-service. O log do room-service mostra:
+
+```bash
+docker compose logs room-service | grep "Reserva"
+# Reserva <id> no quarto <id> -> RESERVADO
+```
+
+### 9.4 Teste de resiliência
+
+```bash
+docker compose stop rabbitmq               # derruba o broker
+# crie uma reserva: ela fica PENDENTE
+docker compose start rabbitmq              # volta o broker
+# em segundos a reserva deve virar CONFIRMADA
+```
+
+Também vale parar apenas o `reservation-service`, criar mensagens e ver a fila acumular (`Ready > 0`); ao subir de novo, o consumidor processa o backlog.
+
+### 9.5 Em nuvem (CloudAMQP)
+
+No painel do CloudAMQP use **Queues** para ver as mesmas filas e consumidores. Se as filas não aparecerem, o serviço não conectou: confira `SPRING_RABBITMQ_ADDRESSES`, usuário, senha, vhost e se `SPRING_RABBITMQ_SSL_ENABLED=true` com porta `5671`.
+
+## 10. Windows
 
 O Docker Desktop e o `docker compose` funcionam no PowerShell normalmente. As diferenças aparecem em comandos de shell:
 

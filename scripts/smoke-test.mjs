@@ -5,6 +5,9 @@
 
 const BASE_URL = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 
+// Origem usada no teste de CORS: troque com SMOKE_ORIGIN=https://seu-front.vercel.app
+const SMOKE_ORIGIN = (process.env.SMOKE_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '');
+
 const ADMIN_EMAIL = 'admin@hotel.com';
 const ADMIN_PASSWORD = 'admin123';
 
@@ -278,7 +281,7 @@ async function main() {
   log('CORS preflight com credenciais');
   const preflight = await request('OPTIONS', '/rooms', {
     headers: {
-      Origin: 'http://localhost:5173',
+      Origin: SMOKE_ORIGIN,
       'Access-Control-Request-Method': 'GET',
     },
     raw: true,
@@ -286,8 +289,8 @@ async function main() {
   const allowOrigin = preflight.headers.get('access-control-allow-origin');
   const allowCredentials = preflight.headers.get('access-control-allow-credentials');
   assert(
-    allowOrigin && allowOrigin.toLowerCase().includes('http://localhost:5173'),
-    'CORS sem origem permitida',
+    allowOrigin && allowOrigin.toLowerCase().includes(SMOKE_ORIGIN.toLowerCase()),
+    `CORS sem origem permitida (${SMOKE_ORIGIN})`,
   );
   assert(
     allowCredentials && allowCredentials.toLowerCase() === 'true',
@@ -353,6 +356,38 @@ async function main() {
   assert(
     guestList.json.every((item) => item.userId === guestLogin.json.userId),
     'HOSPEDE nao deveria ver reservas de outros usuarios',
+  );
+
+  log('HOSPEDE gerencia acompanhantes da propria reserva e ve documento mascarado');
+  const guestAdded = await request('POST', `/reservations/${guestReservationId}/guests`, {
+    token: guestToken,
+    body: { name: 'Acompanhante Teste', document: '123.456.789-00' },
+  });
+  assert(guestAdded.status === 201, `Dono deveria incluir acompanhante, retornou ${guestAdded.status}`);
+  const maskedGuest = guestAdded.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
+  assert(maskedGuest, 'Acompanhante nao foi incluido');
+  assert(maskedGuest.document.includes('*'), `Documento deveria vir mascarado, veio ${maskedGuest.document}`);
+
+  const staffView = await request('GET', `/reservations/${guestReservationId}`, { token });
+  const fullGuest = staffView.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
+  assert(fullGuest?.document === '123.456.789-00', 'Equipe deveria ver o documento completo');
+
+  log('Outro hospede nao pode mexer na reserva alheia');
+  const intruderEmail = `${unique('intruso')}@hotel.com`;
+  await request('POST', '/auth/register', {
+    body: { name: 'Intruso Teste', email: intruderEmail, password: '123456' },
+  });
+  const intruderLogin = await request('POST', '/auth/login', {
+    body: { email: intruderEmail, password: '123456' },
+  });
+  const intruderToken = intruderLogin.json?.token;
+  const intruderAttempt = await request('POST', `/reservations/${guestReservationId}/guests`, {
+    token: intruderToken,
+    body: { name: 'Nao Deveria', document: '999' },
+  });
+  assert(
+    intruderAttempt.status === 403,
+    `Terceiro deveria receber 403 ao incluir acompanhante, retornou ${intruderAttempt.status}`,
   );
 
   log('Reserva duplicada no mesmo periodo e recusada com motivo');

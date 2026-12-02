@@ -35,7 +35,8 @@ public final class AccessRules {
         }
 
         if (path.startsWith("/reservations")) {
-            boolean staffOnly = path.endsWith("/check-in") || path.endsWith("/check-out") || path.contains("/guests");
+            // check-in/check-out sao da equipe; acompanhantes podem ser do dono da reserva
+            boolean staffOnly = path.endsWith("/check-in") || path.endsWith("/check-out");
             return staffOnly ? STAFF : ANY_AUTHENTICATED;
         }
 

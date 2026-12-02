@@ -15,6 +15,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 **Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
 **Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
+**Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
 
 ## Rodar tudo com Docker
 
@@ -57,12 +58,15 @@ Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
 | `/login` | entrada e cadastro de hóspede |
 | `/quartos` | quartos, filtro por datas e botão de reservar |
 | `/reservas` | minhas reservas; a equipe pode alternar para todas |
+| `/canceladas` | histórico separado, só reservas canceladas |
 | `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
 | `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 
 As reservas exibem um modal com o desfecho: concluída, recusada (com o motivo devolvido pelo `room-service`) ou em processamento. O cadastro de quarto também abre um modal de sucesso ou de erro.
 
 A reserva pertence a **quem a criou**: o hóspede só vê as próprias reservas (feitas, canceladas ou recusadas); a equipe alterna entre **Minhas reservas** e **Todas**, com a indicação de quem reservou.
+
+O dono da reserva também cadastra os próprios acompanhantes (`name` + `document`), com limite de capacidade do quarto. Para quem não é da equipe o documento volta mascarado (`***.***.***-00`); a recepção vê o valor completo.
 
 A interface usa paleta de primavera (verde folha, flor de cerejeira e sol de manhã), e a tela de login traz um convite ao hóspede em vez de detalhes técnicos da sessão.
 

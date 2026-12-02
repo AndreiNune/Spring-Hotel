@@ -4,6 +4,7 @@ import { useAuth } from "./auth.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RoomsPage from "./pages/RoomsPage.jsx";
 import ReservationsPage from "./pages/ReservationsPage.jsx";
+import CancelledPage from "./pages/CancelledPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 
 function RequireAuth() {
@@ -32,6 +33,7 @@ export default function App() {
           <Route index element={<Navigate to="/quartos" replace />} />
           <Route path="/quartos" element={<RoomsPage />} />
           <Route path="/reservas" element={<ReservationsPage />} />
+          <Route path="/canceladas" element={<CancelledPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
           </Route>
