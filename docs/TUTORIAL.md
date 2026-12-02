@@ -454,6 +454,35 @@ O workflow `Deploy` já possui o job `vercel`. Cadastre os secrets e variables d
 
 **Escolha uma opção de deploy do frontend.** Se a integração nativa e o GitHub Actions estiverem ativos ao mesmo tempo, os dois podem publicar o mesmo projeto.
 
+### Se o cadastro (ou login) der 404
+
+Quase sempre significa que o frontend está no ar, mas **não existe backend atrás do `/api`**. O sintoma é um `404` na chamada `POST /api/auth/register`.
+
+Rode o diagnóstico apontando para o site publicado:
+
+```bash
+node scripts/check-deploy.mjs https://SEU-PROJETO.vercel.app
+```
+
+Causas, na ordem em que aparecem:
+
+| Sintoma do script | Causa | Correção |
+|---|---|---|
+| `Actuator responde JSON` falha com 404 | `front/vercel.json` aponta para um backend que não existe (placeholder `hotel-gateway.onrender.com`) | troque o destino do rewrite pela URL real e faça **Redeploy** |
+| `Pagina inicial` falha | projeto/domínio errado na Vercel | confirme o domínio em **Settings → Domains** |
+| `Rota /quartos` falha | `vercel.json` não está sendo lido | **Root Directory** precisa ser `Front`/`front` |
+| `register` 404 com `Actuator` OK | gateway sem `AUTH_SERVICE_HOST` correto | ajuste a variável no gateway |
+| 502/503/504 | backend hibernando (plano gratuito) | aguarde ~1 minuto e repita |
+
+Para conferir o backend isoladamente:
+
+```bash
+node scripts/check-deploy.mjs https://SEU-BACKEND.onrender.com --backend
+curl -s https://SEU-BACKEND.onrender.com/actuator/health
+```
+
+Lembrete do caminho sem cartão: com o túnel do Cloudflare, a URL muda a cada execução — se o deploy foi feito ontem, o `vercel.json` ainda aponta para um endereço morto.
+
 ### Conferir o cookie no navegador
 
 1. Abra as ferramentas de desenvolvedor.

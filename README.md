@@ -35,6 +35,7 @@ bash scripts/smoke-test.sh http://localhost:8080
 
 # Windows/PowerShell ou qualquer sistema com Node 18+ (sem curl, jq ou WSL)
 node scripts/smoke-test.mjs http://localhost:8080
+node scripts/check-deploy.mjs https://seu-site.vercel.app   # diagnostico do deploy
 ```
 
 - Gateway: `http://localhost:8080`
