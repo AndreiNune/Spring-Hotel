@@ -27,7 +27,12 @@ git checkout arena/af99bce0-spring-hotel   # branch de trabalho
 ls -1 docker-compose.yml                    # confirma que o arquivo está aqui
 
 docker compose up -d --build
-bash scripts/smoke-test.sh http://localhost:8080   # requer curl e jq
+
+# Linux/macOS/Git Bash (requer curl e jq)
+bash scripts/smoke-test.sh http://localhost:8080
+
+# Windows/PowerShell ou qualquer sistema com Node 18+ (sem curl, jq ou WSL)
+node scripts/smoke-test.mjs http://localhost:8080
 ```
 
 - Gateway: `http://localhost:8080`

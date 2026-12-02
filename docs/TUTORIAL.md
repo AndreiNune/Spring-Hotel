@@ -53,13 +53,38 @@ O login inicial é `admin@hotel.com` / `admin123`.
 
 ### Teste automático de todos os endpoints
 
+Existem duas versões do mesmo teste. Use a que combina com o seu sistema:
+
 ```bash
+# Linux, macOS ou Git Bash (requer curl e jq)
 bash scripts/smoke-test.sh http://localhost:8080
+
+# Qualquer sistema com Node.js 18+ (Windows, inclusive PowerShell)
+node scripts/smoke-test.mjs http://localhost:8080
 ```
 
-O script testa login, cookie, logout, usuários, quartos, disponibilidade, reservas, confirmação assíncrona, hóspedes, check-in/check-out, cancelamento, CORS, fallback, `401` e `403`.
+No **Windows**, prefira o script Node: ele não depende de WSL, `bash`, `curl` nem `jq`. Se você rodar `bash scripts/smoke-test.sh` no PowerShell e receber `execvpe(/bin/bash) failed: No such file or directory`, significa que o `bash` do Windows é o atalho do WSL e que o WSL não tem uma distribuição utilizável — use `node scripts/smoke-test.mjs` ou abra o **Git Bash**.
+
+O teste cobre login, cookie, logout, usuários, quartos, disponibilidade, reservas, confirmação assíncrona, hóspedes, check-in/check-out, cancelamento, CORS, fallback, `401` e `403`.
+
+O script falha com código de saída `1` e mensagem específica no primeiro problema encontrado, por exemplo:
+
+```text
+ERRO: Fallback deveria retornar 503, retornou 200
+```
 
 ### Health checks
+
+Com Node.js:
+
+```powershell
+foreach ($port in 8080,8081,8082,8083) {
+  Write-Host "--- porta $port"
+  Invoke-RestMethod "http://localhost:$port/actuator/health" | ConvertTo-Json
+}
+```
+
+Com `curl` e `jq` (Linux, macOS, Git Bash):
 
 ```bash
 for port in 8080 8081 8082 8083; do
@@ -239,6 +264,8 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | Sintoma | O que fazer |
 |---|---|
 | `no configuration file provided: not found` | Você não está na pasta que contém o `docker-compose.yml`, ou está na `main`, que ainda não tem esse arquivo. Rode `pwd`, `git branch --show-current` e `ls docker-compose.yml`; se necessário, `git checkout arena/af99bce0-spring-hotel` |
+| `execvpe(/bin/bash) failed: No such file or directory` | O `bash` do Windows é o atalho do WSL e não há distribuição utilizável. Use `node scripts/smoke-test.mjs http://localhost:8080` ou o Git Bash |
+| `jq: command not found` | Instale o `jq` ou use o script Node, que não tem dependências externas |
 | `docker compose up` não fica saudável | Rode `docker compose ps` e `docker compose logs --no-color` |
 | Login retorna `401` | Confira admin/senha e se `JWT_SECRET` é igual no auth e gateway |
 | `/auth/me` retorna `401` após login | Confira cookie, CORS com credenciais e o rewrite `/api` |
@@ -246,3 +273,22 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | Erro de conexão MongoDB | Revise URI, usuário, senha, nome do banco e Network Access |
 | CORS bloqueado na Vercel | Inclua a URL exata da Vercel em `APP_CORS_ALLOWED_ORIGINS` |
 | Porta ocupada | Pare o processo local ou altere o mapeamento no `docker-compose.yml` |
+
+## 8. Windows
+
+O Docker Desktop e o `docker compose` funcionam no PowerShell normalmente. As diferenças aparecem em comandos de shell:
+
+| Situação | Linux/macOS | Windows PowerShell |
+|---|---|---|
+| Teste de fumaça | `bash scripts/smoke-test.sh` | `node scripts/smoke-test.mjs` |
+| Health com `curl \| jq` | funciona | use `Invoke-RestMethod` |
+| `mktemp`, `seq`, `date -d` | funcionam | não existem; use o script Node |
+| Caminho em volume Docker | `$(pwd)` | `${PWD}` |
+
+Para rodar o teste antigo mesmo no Windows, use o Git Bash (instalado com o Git for Windows) e instale o `jq`, ou execute o teste dentro de um container:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -w /work alpine:3.20 sh -c "apk add --no-cache bash curl jq && bash scripts/smoke-test.sh http://host.docker.internal:8080"
+```
+
+`host.docker.internal` é necessário porque, no Docker Desktop, `localhost` dentro do container é o próprio container.
