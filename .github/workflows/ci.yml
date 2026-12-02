@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   backend:
@@ -70,24 +69,6 @@ jobs:
       - name: Logs em caso de falha
         if: failure()
         run: docker compose logs --no-color
-      - name: Publicar diagnostico temporario
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          {
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo '## docker compose ps'
-            docker compose ps
-            echo '## health gateway'
-            curl -sS -i --max-time 10 http://localhost:8080/actuator/health || true
-            echo '## logs dos servicos'
-            docker compose logs --no-color --tail 300 auth-service room-service reservation-service gateway-service
-          } > /tmp/diagnostico.md
-          tail -c 50000 /tmp/diagnostico.md > /tmp/diagnostico-curto.md
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "CI diagnostico $GITHUB_RUN_ID" \
-            --body-file /tmp/diagnostico-curto.md
       - name: Derrubar ambiente
         if: always()
         run: docker compose down -v
