@@ -590,7 +590,66 @@ Cuidados da demo:
 
 Alternativas sem cartão: **GitHub Codespaces** (roda `docker compose` e encaminha a porta publicamente) ou **Railway** (crédito inicial de US$ 5).
 
-## 8. Como testar o deploy
+## 9. Testar em outra máquina (sem Render)
+
+Três caminhos, do mais simples ao mais independente.
+
+### 9.1 Pela internet, com túnel (recomendado)
+
+O backend roda na sua máquina, o frontend na Vercel, e o outro computador só abre o link da Vercel.
+
+Se o `cloudflared` falhar com `Failed to initialize DNS local resolver`, tente nesta ordem:
+
+```powershell
+# 1. forca HTTP/2 em vez de QUIC (contorna bloqueio de UDP 53/7844)
+cloudflared tunnel --url http://localhost:8080 --protocol http2
+
+# 2. força IPv4 no edge
+cloudflared tunnel --url http://localhost:8080 --protocol http2 --edge-ip-version 4
+
+# 3. pelo Docker, que usa o resolver do próprio container
+docker run --rm -it cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:8080 --protocol http2
+```
+
+Se continuar falhando (VPN, antivírus ou DNS corporativo bloqueando UDP):
+
+```powershell
+# alternativa 1 - SSH nativo do Windows, só usa TCP 22
+ssh -R 80:localhost:8080 nokey@localhost.run
+
+# alternativa 2 - localtunnel pelo npm
+npx localtunnel --port 8080
+```
+
+O `localtunnel` mostra uma página pedindo "tunnel password"; ela é o seu IP público (`curl.exe ifconfig.me`).
+
+### 9.2 Pela rede local (sem internet)
+
+Serve quando o outro computador está no mesmo Wi-Fi/roteador.
+
+```powershell
+# 1. descubra o IPv4 da sua máquina
+ipconfig          # ex.: 192.168.0.10
+
+# 2. libere a origem do front no gateway e suba o backend
+$env:APP_CORS_ALLOWED_ORIGINS="http://192.168.0.10:4173"
+docker compose up -d --build
+
+# 3. gere o build do front apontando para a API na rede
+cd front
+"VITE_API_BASE_URLS=http://192.168.0.10:8080" | Out-File -Encoding ascii .env.local
+npm ci
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4173
+```
+
+No outro computador, abra `http://192.168.0.10:4173`. Se o Windows perguntar, permita o acesso na rede privada no firewall.
+
+### 9.3 Tudo público, sem túnel
+
+Publicar o backend no Render ou em outra nuvem e o frontend na Vercel. É o caminho de produção descrito nas seções 5 e 6, mas depende de cartão (verificação de conta) e de serviços pagos para os três serviços privados.
+
+## 9. Como testar o deploy
 
 Teste em camadas, da mais barata para a mais cara.
 
@@ -650,7 +709,7 @@ Para isso `APP_CORS_ALLOWED_ORIGINS` no gateway precisa conter essa mesma origem
 | CORS | preflight de `OPTIONS /rooms` com a origem do front |
 | Frontend | refresh em `/reservas` e `/canceladas` não dá 404 |
 
-## 9. Como testar o RabbitMQ
+## 10. Como testar o RabbitMQ
 
 Troca de mensagens do sistema:
 
@@ -741,7 +800,7 @@ Também vale parar apenas o `reservation-service`, criar mensagens e ver a fila 
 
 No painel do CloudAMQP use **Queues** para ver as mesmas filas e consumidores. Se as filas não aparecerem, o serviço não conectou: confira `SPRING_RABBITMQ_ADDRESSES`, usuário, senha, vhost e se `SPRING_RABBITMQ_SSL_ENABLED=true` com porta `5671`.
 
-## 10. Windows
+## 11. Windows
 
 O Docker Desktop e o `docker compose` funcionam no PowerShell normalmente. As diferenças aparecem em comandos de shell:
 
