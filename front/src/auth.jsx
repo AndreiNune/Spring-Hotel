@@ -58,9 +58,13 @@ export function AuthProvider({ children }) {
     [notify],
   );
 
-  const register = useCallback(async (name, email, password) => {
-    await api.register(name, email, password);
-  }, []);
+  const register = useCallback(
+    async (name, email, password) => {
+      await api.register(name, email, password);
+      notify("success", "Conta criada! Agora entre com o seu e-mail e senha.");
+    },
+    [notify],
+  );
 
   const logout = useCallback(async () => {
     try {
