@@ -55,7 +55,9 @@ export default function Layout() {
       </main>
 
       <footer>
-        Spring Hotel · API <code>{apiLabel}</code> · Cookie HttpOnly + fallback Bearer
+        Spring Hotel <span className="heart">✿</span> floresça um dia de cada vez
+        <br />
+        <small>API: <code>{apiLabel}</code></small>
       </footer>
     </>
   );

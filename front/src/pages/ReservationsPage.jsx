@@ -8,7 +8,7 @@ const CANCELLABLE = ["PENDENTE", "CONFIRMADA"];
 const GUEST_EDITABLE = ["CONFIRMADA", "CHECKIN"];
 
 export default function ReservationsPage() {
-  const { user, isStaff, fail, notify } = useAuth();
+  const { user, isStaff, isAdmin, fail, notify } = useAuth();
   const [params] = useSearchParams();
   const roomId = params.get("quarto");
   const checkIn = params.get("checkIn");
@@ -20,6 +20,9 @@ export default function ReservationsPage() {
   const [busy, setBusy] = useState(false);
   const [guestFormFor, setGuestFormFor] = useState(null);
   const [modal, setModal] = useState(null);
+  // "mine" = reservas do usuario logado (quem fez a reserva); "all" = visao da equipe
+  const [scope, setScope] = useState("mine");
+  const [users, setUsers] = useState([]);
 
   const load = useCallback(
     async ({ silent = false } = {}) => {
@@ -28,13 +31,22 @@ export default function ReservationsPage() {
         const [reservationList, roomList] = await Promise.all([api.reservations(), api.rooms()]);
         setReservations(Array.isArray(reservationList) ? reservationList : []);
         setRooms(Array.isArray(roomList) ? roomList : []);
+
+        if (isAdmin) {
+          try {
+            const userList = await api.request("/auth/users");
+            setUsers(Array.isArray(userList) ? userList : []);
+          } catch {
+            setUsers([]);
+          }
+        }
       } catch (error) {
         fail(error);
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [fail],
+    [fail, isAdmin],
   );
 
   useEffect(() => {
@@ -44,8 +56,22 @@ export default function ReservationsPage() {
   const roomById = useMemo(() => new Map(rooms.map((room) => [room.id, room])), [rooms]);
   const selectedRoom = roomId ? roomById.get(roomId) : null;
 
+  const userById = useMemo(() => new Map(users.map((item) => [item.id, item])), [users]);
+
+  /** Quem fez a reserva e o dono dela, nao o quarto. */
+  const ownerLabel = (reservation) => {
+    if (reservation.userId === user?.id) return "você";
+    const owner = userById.get(reservation.userId);
+    if (owner) return owner.name || owner.email;
+    return `Hóspede #${String(reservation.userId || "").slice(-6)}`;
+  };
+
+  const byScope = scope === "mine"
+    ? reservations.filter((reservation) => reservation.userId === user?.id)
+    : reservations;
+
   // Somente as reservas do quarto escolhido quando a pagina vem do botao "Reservar".
-  const visible = roomId ? reservations.filter((reservation) => reservation.roomId === roomId) : reservations;
+  const visible = roomId ? byScope.filter((reservation) => reservation.roomId === roomId) : byScope;
 
   /** Espera a resposta assincrona do room-service (CONFIRMADA ou RECUSADA). */
   const waitForResult = async (id) => {
@@ -152,9 +178,9 @@ export default function ReservationsPage() {
 
   const title = roomId
     ? `Reservas do quarto ${selectedRoom?.number ?? roomLabel(roomId, roomById)}`
-    : isStaff
-      ? "Todas as reservas"
-      : "Minhas reservas";
+    : scope === "mine"
+      ? "Minhas reservas"
+      : "Todas as reservas";
 
   return (
     <section className="panel">
@@ -163,9 +189,29 @@ export default function ReservationsPage() {
           <p className="eyebrow">Estadias</p>
           <h1>{title}</h1>
         </div>
-        <button className="ghost" type="button" onClick={() => load()} disabled={loading}>
-          Atualizar
-        </button>
+        <div className="heading-actions">
+          {isStaff && (
+            <div className="scope-switch" role="group" aria-label="Escopo das reservas">
+              <button
+                type="button"
+                className={scope === "mine" ? "active" : ""}
+                onClick={() => setScope("mine")}
+              >
+                Minhas reservas
+              </button>
+              <button
+                type="button"
+                className={scope === "all" ? "active" : ""}
+                onClick={() => setScope("all")}
+              >
+                Todas
+              </button>
+            </div>
+          )}
+          <button className="ghost" type="button" onClick={() => load()} disabled={loading}>
+            Atualizar
+          </button>
+        </div>
       </div>
 
       {roomId && (
@@ -226,6 +272,11 @@ export default function ReservationsPage() {
                 <span>
                   Quarto: <strong>{roomLabel(reservation.roomId, roomById)}</strong>
                 </span>
+                {(isStaff || scope === "all") && (
+                  <span>
+                    Reservada por: <strong>{ownerLabel(reservation)}</strong>
+                  </span>
+                )}
                 <span>
                   Total:{" "}
                   <strong>{reservation.totalValue == null ? "calculando…" : formatMoney(reservation.totalValue)}</strong>

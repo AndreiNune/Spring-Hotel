@@ -56,11 +56,15 @@ Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
 |---|---|
 | `/login` | entrada e cadastro de hóspede |
 | `/quartos` | quartos, filtro por datas e botão de reservar |
-| `/reservas` | reservas do usuário (hóspede) ou de todos (staff) |
+| `/reservas` | minhas reservas; a equipe pode alternar para todas |
 | `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
 | `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 
 As reservas exibem um modal com o desfecho: concluída, recusada (com o motivo devolvido pelo `room-service`) ou em processamento. O cadastro de quarto também abre um modal de sucesso ou de erro.
+
+A reserva pertence a **quem a criou**: o hóspede só vê as próprias reservas (feitas, canceladas ou recusadas); a equipe alterna entre **Minhas reservas** e **Todas**, com a indicação de quem reservou.
+
+A interface usa paleta de primavera (verde folha, flor de cerejeira e sol de manhã), e a tela de login traz um convite ao hóspede em vez de detalhes técnicos da sessão.
 
 Acesse `http://localhost:5173`. O proxy `/api` do Vite encaminha para o gateway em `http://localhost:8080`.
 

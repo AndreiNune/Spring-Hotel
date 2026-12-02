@@ -51,11 +51,12 @@ export default function LoginPage() {
           </div>
         )}
 
-        <p className="eyebrow">Bem-vindo</p>
+        <p className="eyebrow">Primavera no Spring Hotel</p>
         <h1>{mode === "login" ? "Acesse sua conta" : "Crie sua conta de hóspede"}</h1>
         <p className="muted">
-          A sessão usa cookie HttpOnly. Se o navegador bloquear cookies de terceiro, o token Bearer assume
-          automaticamente.
+          {mode === "login"
+            ? "Que tal florescer em outro lugar por alguns dias? Entre e escolha o quarto onde a sua próxima estação começa."
+            : "Comece a sua temporada: crie sua conta e reserve um cantinho iluminado para os dias de sol."}
         </p>
 
         <div className="auth-switch">

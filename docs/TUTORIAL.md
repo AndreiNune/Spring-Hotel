@@ -157,13 +157,21 @@ Motivos possíveis, exibidos no modal e na lista de reservas:
 
 A tela **Quartos** também ajuda a evitar a recusa: mostra os períodos já reservados de cada quarto e desabilita o botão quando as datas escolhidas se sobrepõem.
 
+### De quem é a reserva
+
+O dono da reserva é **quem fez a reserva** (`userId` gravado na criação), não o quarto nem o perfil que estiver logado depois:
+
+- o hóspede vê apenas as reservas que ele criou, incluindo as canceladas e as recusadas;
+- a equipe (`ADMIN`/`RECEPCIONISTA`) começa em **Minhas reservas**, com as reservas que ela mesma fez, e pode alternar para **Todas**;
+- no modo **Todas**, cada cartão mostra `Reservada por:` com o nome do hóspede. O `ADMIN` consulta `/auth/users`; para os outros perfis aparece o final do id.
+
 ### Páginas do frontend (React + React Router)
 
 | Rota | Conteúdo | Quem acessa |
 |---|---|---|
 | `/login` | entrada e cadastro de hóspede | visitantes |
 | `/quartos` | lista de quartos, filtro de datas e botão **Reservar neste período** | todos autenticados |
-| `/reservas` | reservas do usuário (hóspede) ou todas (staff) | todos autenticados |
+| `/reservas` | minhas reservas (feitas ou canceladas por mim); a equipe alterna para **Todas** | todos autenticados |
 | `/reservas?quarto=<id>&checkIn=...&checkOut=...` | somente as reservas daquele quarto + painel para confirmar a reserva | todos autenticados |
 | `/admin` | cadastro e remoção de quartos | apenas `ADMIN` |
 
