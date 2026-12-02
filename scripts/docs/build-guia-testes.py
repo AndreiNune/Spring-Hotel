@@ -360,6 +360,32 @@ def secao_permissoes(pdf: Guia) -> None:
         "dois tokens — é o teste de LGPD do sistema."
     )
 
+    pdf.nova_pagina("5.3 Concorrência e transações")
+    pdf.h2("5.3 Concorrência e transações")
+    pdf.p(
+        "Não há @Transactional nem transação multi-documento: o MongoDB do compose roda "
+        "standalone, e os dados estão em bancos diferentes por serviço. A garantia vem de "
+        "lock otimista: o documento tem @Version, o save falha se outro processo gravou "
+        "primeiro (OptimisticLockingFailureException) e a operação é refeita até 10 vezes "
+        "com jitter, relendo o documento."
+    )
+    pdf.tabela(
+        ["Mecanismo", "Onde", "O que garante"],
+        [
+            ["@Version", "RoomDocument e ReservationDocument", "a segunda escrita não sobrescreve a primeira"],
+            ["OptimisticRetry", "room e reservation", "10 tentativas relendo, sem overbooking"],
+            ["hasBookingOf", "RoomBookingService", "mensagem repetida do RabbitMQ não duplica reserva"],
+            ["Retry GET/HEAD", "gateway", "POST nunca é repetido automaticamente"],
+        ],
+        [34, 62, 82],
+    )
+    pdf.p(
+        "As provas estão em ConcurrentBookingTest (10 threads no mesmo quarto: exatamente 1 "
+        "confirmação) e ConcurrentGuestsTest (10 threads em quarto de capacidade 2: exatamente "
+        "2 acompanhantes). Detalhes e a limitação conhecida — publicar o evento depois do "
+        "save, que o outbox pattern resolveria — estão em docs/CONCORRENCIA.md."
+    )
+
 
 def secao_deploy(pdf: Guia) -> None:
     pdf.nova_pagina("6. Deploy automatizado")
