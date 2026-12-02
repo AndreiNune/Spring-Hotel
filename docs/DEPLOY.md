@@ -31,7 +31,7 @@ O Render não fornece MongoDB nem RabbitMQ como banco gerenciado pelo Blueprint.
 ## 2. Criar o Blueprint no Render
 
 1. No Render: **New → Blueprint** e selecione `AndreiNune/Spring-Hotel`.
-2. O arquivo `render.yaml` será detectado.
+2. O arquivo `render.yaml` será detectado. Ele aponta `branch: main` em todos os serviços, então o Blueprint só enxerga o `render.yaml` e o código que estiverem na `main`. Enquanto o trabalho estiver na branch `arena/af99bce0-spring-hotel`, mescle na `main` (ou troque `branch:` no `render.yaml` para a branch de trabalho e volte depois).
 3. Preencha as variáveis `sync: false`:
 
 | Variável | Onde | Valor |
