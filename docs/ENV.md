@@ -143,3 +143,25 @@ Erros típicos:
 | CORS bloqueado | origem exata ausente em `APP_CORS_ALLOWED_ORIGINS` |
 | Serviço reinicia em loop | `MONGODB_URI` inválida ou IP não liberado no Atlas |
 | Reservas ficam `PENDENTE` | `RABBITMQ_*` errado ou SSL desligado no CloudAMQP |
+
+## 8. Importar de um arquivo `.env`
+
+Não existe `.env` de produção no repositório — e não deve existir. O que está versionado é só o **modelo**:
+
+| Arquivo | Para quê |
+|---|---|
+| `.env.example` (raiz) | backend: um bloco por serviço (`auth`, `room`, `reservation`, `gateway`) |
+| `front/.env.example` | frontend: `VITE_API_BASE_URLS` e `VITE_DEV_GATEWAY_URL` |
+
+Fluxo recomendado:
+
+```bash
+cp .env.example .env        # .env está no .gitignore
+# preencha os valores reais e use apenas localmente
+```
+
+- **Render**: em cada serviço, aba *Environment*, use **Add from .env** e cole o bloco correspondente do seu `.env`.
+- **Vercel**: *Settings → Environment Variables → Import .env* aceita um arquivo, mas o frontend precisa de **uma única variável** (`VITE_API_BASE_URLS`). Digitar direto é mais rápido.
+- **GitHub Actions**: não recebe `.env`; os valores vão em *Secrets* e *Variables* (seção 5).
+
+> Tudo que começa com `VITE_` é embutido no bundle do navegador: é público. Nunca coloque segredo em variável `VITE_*`.
