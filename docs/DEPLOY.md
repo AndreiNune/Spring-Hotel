@@ -141,7 +141,7 @@ docker compose up -d --build
 # Auth:    http://localhost:8081 (somente ambiente local)
 # Room:    http://localhost:8082
 # Reserva: http://localhost:8083
-# Rabbit:  http://localhost:15672 (guest/guest)
+# Rabbit:  http://localhost:15672 (credenciais do docker-compose.yml)
 
 bash scripts/smoke-test.sh http://localhost:8080
 docker compose down -v

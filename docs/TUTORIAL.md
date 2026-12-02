@@ -47,9 +47,9 @@ Serviços disponíveis:
 | Reservas | http://localhost:8083 |
 | MongoDB | `localhost:27017` |
 | RabbitMQ | `localhost:5672` |
-| Painel RabbitMQ | http://localhost:15672 (`guest`/`guest`) |
+| Painel RabbitMQ | http://localhost:15672 (credenciais definidas no `docker-compose.yml`) |
 
-O login inicial é `admin@hotel.com` / `admin123`.
+O administrador inicial é criado no primeiro start do `auth-service` a partir de `APP_ADMIN_EMAIL` e `APP_ADMIN_PASSWORD`. O `docker-compose.yml` traz um valor padrão **apenas para desenvolvimento local** — em qualquer ambiente publicado, defina uma senha própria.
 
 ### Teste automático de todos os endpoints
 
@@ -161,14 +161,20 @@ A tela **Quartos** também ajuda a evitar a recusa: mostra os períodos já rese
 
 O **documento** é a identificação do hóspede que vai ocupar o quarto (CPF, RG ou passaporte), em texto livre, sem validação de dígito.
 
-- quem pode cadastrar/remover acompanhantes: a equipe (`ADMIN`/`RECEPCIONISTA`) **e o dono da reserva** — o hóspede cuida dos próprios acompanhantes;
+- quem pode cadastrar/remover acompanhantes: **somente a equipe** (`ADMIN`/`RECEPCIONISTA`). O hóspede vê a lista da própria reserva, mas não inclui nem remove ninguém — o gateway barra `POST/DELETE /reservations/{id}/guests` com `403` para o perfil `HOSPEDE`;
 - só é permitido em reservas `CONFIRMADA` ou `CHECKIN`;
 - limite de acompanhantes = capacidade do quarto; documento repetido na mesma reserva é recusado;
 - **privacidade**: para quem não é da equipe, o documento volta **mascarado** (`123.456.789-00` → `***.***.***-00`). A equipe vê o valor completo.
 
 ```bash
-# hóspede adicionando o próprio acompanhante
+# equipe (ADMIN ou RECEPCIONISTA) adicionando um acompanhante
 curl -X POST http://localhost:8080/reservations/ID/guests \
+  -H "Authorization: Bearer TOKEN_DA_EQUIPE" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Maria Souza","document":"123.456.789-00"}'
+
+# hóspede tentando o mesmo: 403
+curl -i -X POST http://localhost:8080/reservations/ID/guests \
   -H "Authorization: Bearer TOKEN_DO_HOSPEDE" \
   -H "Content-Type: application/json" \
   -d '{"name":"Maria Souza","document":"123.456.789-00"}'
@@ -222,7 +228,7 @@ O link **Administração** só aparece para `ADMIN`; para hóspede e recepção 
 
 ### Roteiro manual como administrador
 
-1. Entre com `admin@hotel.com` / `admin123`.
+1. Entre com as credenciais de administrador definidas em `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD`.
 2. Em **Administração**, cadastre um quarto, por exemplo:
    - número `101`;
    - tipo `CASAL`;
@@ -289,7 +295,7 @@ Pela API (precisa de um token de `ADMIN`):
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"admin@hotel.com","password":"admin123"}' | jq -r .token)
+  -d '{"email":"SEU_ADMIN_EMAIL","password":"SUA_SENHA"}' | jq -r .token)
 
 curl -s http://localhost:8080/auth/users -H "Authorization: Bearer $TOKEN" \
   | jq -r '.[] | "\(.role)\t\(.email)\t\(.name)"'
@@ -750,7 +756,7 @@ Troca de mensagens do sistema:
 
 ### 9.1 Painel de gerenciamento (a página que mostra o Rabbit funcionando)
 
-<http://localhost:15672> — usuário `guest`, senha `guest`. Sobe junto com o `docker compose` (imagem `rabbitmq:3-management-alpine`).
+<http://localhost:15672> — credenciais definidas em `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` (no Docker local, os valores do `docker-compose.yml`). Sobe junto com o `docker compose` (imagem `rabbitmq:3-management-alpine`).
 
 O que olhar em cada aba:
 
@@ -776,9 +782,9 @@ Para ler o conteúdo de uma mensagem sem perdê-la: entre na fila → **Get mess
 Pela API HTTP do painel (mesmas credenciais):
 
 ```bash
-curl -s -u guest:guest http://localhost:15672/api/queues \
+curl -s -u "$RABBIT_USER:$RABBIT_PASS" http://localhost:15672/api/queues \
   | jq -r '.[] | "\(.name) consumers=\(.consumers) ready=\(.messages_ready)"'
-curl -s -u guest:guest http://localhost:15672/api/exchanges/%2F/hotel.events | jq '.type, .message_stats'
+curl -s -u "$RABBIT_USER:$RABBIT_PASS" http://localhost:15672/api/exchanges/%2F/hotel.events | jq '.type, .message_stats'
 ```
 
 ### 9.2 Linha de comando

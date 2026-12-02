@@ -103,7 +103,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="muted small">Conta inicial de administrador: admin@hotel.com / admin123</p>
+        <p className="muted small">Primeira visita? Crie a sua conta de hóspede em poucos segundos.</p>
       </section>
     </main>
   );
