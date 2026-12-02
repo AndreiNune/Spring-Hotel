@@ -355,6 +355,27 @@ async function main() {
     'HOSPEDE nao deveria ver reservas de outros usuarios',
   );
 
+  log('Reserva duplicada no mesmo periodo e recusada com motivo');
+  const duplicated = await request('POST', '/reservations', {
+    token: guestToken,
+    body: { roomId: guestRoomId, checkIn: isoDate(40), checkOut: isoDate(42) },
+  });
+  assert(duplicated.status === 202, `Reserva duplicada deveria retornar 202, retornou ${duplicated.status}`);
+  let duplicateStatus = '';
+  let duplicateReason = null;
+  for (let attempt = 1; attempt <= 30; attempt += 1) {
+    const detail = await request('GET', `/reservations/${duplicated.json.id}`, { token: guestToken });
+    duplicateStatus = detail.json?.status;
+    duplicateReason = detail.json?.rejectionReason;
+    if (duplicateStatus === 'RECUSADA' || duplicateStatus === 'CONFIRMADA') break;
+    await sleep(1000);
+  }
+  assert(duplicateStatus === 'RECUSADA', `Reserva duplicada deveria ser RECUSADA, ficou ${duplicateStatus}`);
+  assert(
+    typeof duplicateReason === 'string' && duplicateReason.trim().length > 0,
+    'Recusa sem motivo (rejectionReason vazio)',
+  );
+
   log('Todos os endpoints implementados passaram no teste de fumaca.');
 }
 

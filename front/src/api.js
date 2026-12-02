@@ -209,6 +209,10 @@ export class HotelApi {
     return this.request("/reservations");
   }
 
+  reservation(id) {
+    return this.request(`/reservations/${id}`);
+  }
+
   createReservation(roomId, checkIn, checkOut) {
     return this.request("/reservations", {
       method: "POST",

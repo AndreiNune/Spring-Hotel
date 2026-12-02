@@ -24,6 +24,7 @@ public class Reservation {
     private final LocalDate checkOut;
     private BigDecimal totalValue;
     private Integer roomCapacity;          // informada pelo room-service ao confirmar
+    private String rejectionReason;        // explicacao quando o room-service recusa
     private ReservationStatus status;
     private final List<Guest> guests;
 
@@ -34,13 +35,13 @@ public class Reservation {
             throw new InvalidRequestException("checkOut deve ser depois do checkIn");
         if (checkIn.isBefore(LocalDate.now()))
             throw new InvalidRequestException("checkIn nao pode estar no passado");
-        return new Reservation(null, null, userId, roomId, checkIn, checkOut, null, null,
+        return new Reservation(null, null, userId, roomId, checkIn, checkOut, null, null, null,
                 ReservationStatus.PENDENTE, new ArrayList<>());
     }
 
     /** Reconstroi do banco. */
     public Reservation(String id, Long version, String userId, String roomId, LocalDate checkIn,
-                       LocalDate checkOut, BigDecimal totalValue, Integer roomCapacity,
+                       LocalDate checkOut, BigDecimal totalValue, Integer roomCapacity, String rejectionReason,
                        ReservationStatus status, List<Guest> guests) {
         this.id = id;
         this.version = version;
@@ -50,6 +51,7 @@ public class Reservation {
         this.checkOut = checkOut;
         this.totalValue = totalValue;
         this.roomCapacity = roomCapacity;
+        this.rejectionReason = rejectionReason;
         this.status = status;
         this.guests = new ArrayList<>(guests);
     }
@@ -64,10 +66,14 @@ public class Reservation {
         this.status = ReservationStatus.CONFIRMADA;
         this.totalValue = total;
         this.roomCapacity = capacity;
+        this.rejectionReason = null;
     }
 
-    public void reject() {
+    public void reject(String reason) {
         this.status = ReservationStatus.RECUSADA;
+        this.rejectionReason = (reason == null || reason.isBlank())
+                ? "O quarto recusou a reserva."
+                : reason;
     }
 
     public void cancel() {

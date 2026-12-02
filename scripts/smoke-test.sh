@@ -173,4 +173,21 @@ curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
 curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
   | jq -e --arg uid "$GUEST_USER_ID" 'all(.[]; .userId == $uid)' >/dev/null || fail "HOSPEDE viu reservas de outros usuarios"
 
+log "Reserva duplicada no mesmo periodo e recusada com motivo"
+DUP="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
+  -d "{\"roomId\":\"$GUEST_ROOM_ID\",\"checkIn\":\"$(date -u -d '+40 days' +%F)\",\"checkOut\":\"$(date -u -d '+42 days' +%F)\"}" \
+  "$BASE_URL/reservations")"
+DUP_ID="$(json '.id' "$DUP")"
+DUP_STATUS=""
+DUP_REASON=""
+for attempt in $(seq 1 30); do
+  DUP_DETAIL="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations/$DUP_ID")"
+  DUP_STATUS="$(json '.status' "$DUP_DETAIL")"
+  DUP_REASON="$(jq -r '.rejectionReason // ""' <<<"$DUP_DETAIL")"
+  [ "$DUP_STATUS" = "CONFIRMADA" ] || [ "$DUP_STATUS" = "RECUSADA" ] && break
+  sleep 1
+done
+[ "$DUP_STATUS" = "RECUSADA" ] || fail "Reserva duplicada deveria ser RECUSADA, ficou $DUP_STATUS"
+[ -n "$DUP_REASON" ] || fail "Recusa sem motivo (rejectionReason vazio)"
+
 log "Todos os endpoints implementados passaram no teste de fumaca."

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, useAuth } from "../auth.jsx";
 import { formatMoney } from "../format.js";
+import Modal from "../components/Modal.jsx";
 
 const ROOM_TYPES = ["SOLTEIRO", "CASAL", "SUITE"];
 const ROOM_STATUS = ["DISPONIVEL", "OCUPADO", "MANUTENCAO"];
@@ -9,6 +10,7 @@ export default function AdminPage() {
   const { fail, notify } = useAuth();
   const [rooms, setRooms] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [modal, setModal] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -27,20 +29,42 @@ export default function AdminPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const room = {
+      number: data.get("number"),
+      type: data.get("type"),
+      dailyRate: Number(data.get("dailyRate")),
+      capacity: Number(data.get("capacity")),
+      status: data.get("status"),
+    };
+
     setBusy(true);
     try {
-      await api.createRoom({
-        number: data.get("number"),
-        type: data.get("type"),
-        dailyRate: Number(data.get("dailyRate")),
-        capacity: Number(data.get("capacity")),
-        status: data.get("status"),
-      });
+      const created = await api.createRoom(room);
       form.reset();
       await load();
-      notify("success", "Quarto criado com sucesso.");
+      setModal({
+        tone: "success",
+        title: "Quarto criado",
+        message: "O quarto já está disponível na listagem e para reservas.",
+        details: [
+          { label: "Número", value: created?.number ?? room.number },
+          { label: "Tipo", value: created?.type ?? room.type },
+          { label: "Diária", value: formatMoney(created?.dailyRate ?? room.dailyRate) },
+          { label: "Capacidade", value: created?.capacity ?? room.capacity },
+          { label: "Status", value: created?.status ?? room.status },
+        ],
+      });
     } catch (error) {
-      fail(error);
+      setModal({
+        tone: "error",
+        title: "Quarto não cadastrado",
+        message: error?.message || "Falha ao falar com a API.",
+        details: [
+          { label: "Número", value: room.number },
+          { label: "Tipo", value: room.type },
+        ],
+      });
+      if (error?.status === 401) fail(error);
     } finally {
       setBusy(false);
     }
@@ -99,6 +123,15 @@ export default function AdminPage() {
           </button>
         </form>
       </section>
+
+      <Modal
+        open={Boolean(modal)}
+        tone={modal?.tone}
+        title={modal?.title}
+        message={modal?.message}
+        details={modal?.details}
+        onClose={() => setModal(null)}
+      />
 
       <section className="panel">
         <div className="section-heading">

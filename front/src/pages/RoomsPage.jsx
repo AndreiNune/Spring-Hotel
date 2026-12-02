@@ -46,6 +46,12 @@ export default function RoomsPage() {
     }
   };
 
+  const bookedPeriods = (room) =>
+    (room.bookings || []).map((booking) => `${formatDate(booking.checkIn)} → ${formatDate(booking.checkOut)}`);
+
+  const overlapsPeriod = (room) =>
+    (room.bookings || []).some((booking) => booking.checkIn < checkOut && booking.checkOut > checkIn);
+
   const reserve = (room) => {
     const query = new URLSearchParams({ quarto: room.id, checkIn, checkOut });
     navigate(`/reservas?${query}`);
@@ -124,13 +130,19 @@ export default function RoomsPage() {
             <p className="muted">
               Capacidade: {room.capacity} hóspede(s) · {room.bookings?.length || 0} reserva(s)
             </p>
+            {bookedPeriods(room).length > 0 && (
+              <p className="booked">
+                Reservado em: {bookedPeriods(room).join(" · ")}
+              </p>
+            )}
             <button
               className="secondary"
               type="button"
               onClick={() => reserve(room)}
-              disabled={room.status === "MANUTENCAO"}
+              disabled={room.status === "MANUTENCAO" || overlapsPeriod(room)}
+              title={overlapsPeriod(room) ? "O quarto já tem reserva nesse período" : undefined}
             >
-              Reservar neste período
+              {overlapsPeriod(room) ? "Indisponível neste período" : "Reservar neste período"}
             </button>
           </article>
         ))}

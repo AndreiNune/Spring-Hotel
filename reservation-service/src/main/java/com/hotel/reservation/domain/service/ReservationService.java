@@ -76,7 +76,7 @@ public class ReservationService {
             reservations.save(r);
             return new Outcome(Kind.CONFIRMED, r);
         }
-        r.reject();
+        r.reject(result.reason());
         reservations.save(r);
         return new Outcome(Kind.REJECTED, r);
     }

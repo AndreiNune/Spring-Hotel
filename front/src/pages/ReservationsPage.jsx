@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, useAuth } from "../auth.jsx";
+import Modal from "../components/Modal.jsx";
 import { formatDate, formatMoney, roomLabel } from "../format.js";
 
 const CANCELLABLE = ["PENDENTE", "CONFIRMADA"];
@@ -18,6 +19,7 @@ export default function ReservationsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [guestFormFor, setGuestFormFor] = useState(null);
+  const [modal, setModal] = useState(null);
 
   const load = useCallback(
     async ({ silent = false } = {}) => {
@@ -45,19 +47,71 @@ export default function ReservationsPage() {
   // Somente as reservas do quarto escolhido quando a pagina vem do botao "Reservar".
   const visible = roomId ? reservations.filter((reservation) => reservation.roomId === roomId) : reservations;
 
+  /** Espera a resposta assincrona do room-service (CONFIRMADA ou RECUSADA). */
+  const waitForResult = async (id) => {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      try {
+        const current = await api.reservation(id);
+        if (current.status === "CONFIRMADA" || current.status === "RECUSADA") return current;
+      } catch {
+        // segue tentando enquanto o saga nao termina
+      }
+    }
+    return null;
+  };
+
   const book = async () => {
     if (!roomId || !checkIn || !checkOut) return;
     setBusy(true);
+    const roomNumber = selectedRoom?.number ?? roomLabel(roomId, roomById);
     try {
-      await api.createReservation(roomId, checkIn, checkOut);
-      notify("success", "Reserva solicitada. A confirmação é assíncrona.");
+      const created = await api.createReservation(roomId, checkIn, checkOut);
+      notify("info", "Reserva enviada. Aguardando a confirmação do quarto…");
+      const result = await waitForResult(created.id);
       await load({ silent: true });
-      // o status muda para CONFIRMADA quando o room-service responde
-      [1500, 3000, 5000].forEach((delay) => {
-        window.setTimeout(() => load({ silent: true }), delay);
-      });
+
+      if (!result) {
+        setModal({
+          tone: "info",
+          title: "Reserva em processamento",
+          message:
+            "O quarto ainda não respondeu. Atualize a lista em alguns segundos para ver o resultado.",
+          details: [
+            { label: "Quarto", value: roomNumber },
+            { label: "Período", value: `${formatDate(checkIn)} → ${formatDate(checkOut)}` },
+          ],
+        });
+      } else if (result.status === "CONFIRMADA") {
+        setModal({
+          tone: "success",
+          title: "Reserva concluída",
+          message: "O quarto aceitou a reserva e ela já está confirmada.",
+          details: [
+            { label: "Quarto", value: roomNumber },
+            { label: "Período", value: `${formatDate(checkIn)} → ${formatDate(checkOut)}` },
+            { label: "Total", value: formatMoney(result.totalValue) },
+            { label: "Reserva", value: `#${result.id.slice(-8)}` },
+          ],
+        });
+      } else {
+        setModal({
+          tone: "error",
+          title: "Reserva recusada",
+          message: result.rejectionReason || "O quarto recusou a reserva.",
+          details: [
+            { label: "Quarto", value: roomNumber },
+            { label: "Período", value: `${formatDate(checkIn)} → ${formatDate(checkOut)}` },
+          ],
+        });
+      }
     } catch (error) {
       fail(error);
+      setModal({
+        tone: "error",
+        title: "Não foi possível reservar",
+        message: error?.message || "Falha ao falar com a API.",
+      });
     } finally {
       setBusy(false);
     }
@@ -181,6 +235,12 @@ export default function ReservationsPage() {
                 </span>
               </div>
 
+              {reservation.status === "RECUSADA" && reservation.rejectionReason && (
+                <p className="rejection-reason">
+                  <strong>Motivo da recusa:</strong> {reservation.rejectionReason}
+                </p>
+              )}
+
               <div className="guests">
                 <strong>Hóspedes ({reservation.guests?.length || 0})</strong>
                 {reservation.guests?.length ? (
@@ -265,6 +325,15 @@ export default function ReservationsPage() {
           );
         })}
       </div>
+
+      <Modal
+        open={Boolean(modal)}
+        tone={modal?.tone}
+        title={modal?.title}
+        message={modal?.message}
+        details={modal?.details}
+        onClose={() => setModal(null)}
+      />
     </section>
   );
 }

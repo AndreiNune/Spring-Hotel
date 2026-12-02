@@ -60,6 +60,8 @@ Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
 | `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
 | `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 
+As reservas exibem um modal com o desfecho: concluída, recusada (com o motivo devolvido pelo `room-service`) ou em processamento. O cadastro de quarto também abre um modal de sucesso ou de erro.
+
 Acesse `http://localhost:5173`. O proxy `/api` do Vite encaminha para o gateway em `http://localhost:8080`.
 
 ## Autenticação e cookies

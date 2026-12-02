@@ -122,6 +122,41 @@ npm run dev
 
 Abra http://localhost:5173. O Vite encaminha `/api` para `http://localhost:8080`, então não é necessário configurar CORS nesse modo.
 
+### Saída do `npm run dev`
+
+O terminal mostra algo como:
+
+```text
+VITE v6.4.6  ready in 812 ms
+
+➜  Local:   http://localhost:5173/
+➜  Network: http://0.0.0.0:5173/
+```
+
+Isso é o esperado: **Vite** é o servidor de desenvolvimento e o empacotador do frontend React. Ele compila os `.jsx` sob demanda, faz o proxy de `/api` para o gateway e habilita recarga automática. As referências a Vite no console do navegador (`[vite] connected.`) são o canal de hot reload, não um erro.
+
+Em produção o Vite não aparece: `npm run build` gera `dist/` com HTML, CSS e JS estáticos, publicados na Vercel.
+
+### Resultado da reserva e motivos de recusa
+
+Ao confirmar uma reserva, o frontend aguarda a resposta do room-service e mostra um **modal** com o desfecho:
+
+- **Reserva concluída**: quarto, período, total e número da reserva;
+- **Reserva recusada**: o mesmo resumo mais o **motivo** devolvido pelo room-service;
+- **Reserva em processamento**: quando o quarto demora mais que ~12 s para responder.
+
+Motivos possíveis, exibidos no modal e na lista de reservas:
+
+| Motivo | Quando acontece | Como resolver |
+|---|---|---|
+| O quarto ja possui reserva nesse periodo | as datas se cruzam com outra reserva confirmada | escolha outras datas ou outro quarto |
+| O quarto esta em manutencao | status `MANUTENCAO` | altere o status em **Administração** |
+| Quarto nao encontrado | quarto removido entre a consulta e a reserva | recarregue a lista de quartos |
+| Periodo invalido | check-out anterior ou igual ao check-in | corrija as datas |
+| Quarto recebeu reservas simultaneas... | disputa de lock otimista esgotou as tentativas | repita a reserva |
+
+A tela **Quartos** também ajuda a evitar a recusa: mostra os períodos já reservados de cada quarto e desabilita o botão quando as datas escolhidas se sobrepõem.
+
 ### Páginas do frontend (React + React Router)
 
 | Rota | Conteúdo | Quem acessa |
@@ -361,6 +396,8 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | `front` não aparece em **Root Directory** na Vercel | A branch de produção do projeto é `main`, que ainda não tem `front`. Troque em **Settings → Git → Production Branch** ou digite `front` no campo |
 | Página da Vercel retorna 404 ao recarregar `/quartos` | Falta o fallback de SPA no `front/vercel.json`; ele já existe com `"/(.*)" → "/index.html"` |
 | Reserva mostra `#a1b2c3` no lugar do número | O quarto foi removido e não está mais na listagem; o front mostra o final do id como fallback |
+| Reserva sai como `RECUSADA` | Veja o motivo no modal ou no cartão da reserva. Os casos comuns são datas sobrepostas, quarto em manutenção e período inválido |
+| Terminal do `npm run dev` mostra `VITE` | É o servidor de desenvolvimento do Vite; comportamento esperado |
 | `docker compose up` não fica saudável | Rode `docker compose ps` e `docker compose logs --no-color` |
 | Login retorna `401` | Confira admin/senha e se `JWT_SECRET` é igual no auth e gateway |
 | `/auth/me` retorna `401` após login | Confira cookie, CORS com credenciais e o rewrite `/api` |
