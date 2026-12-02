@@ -611,6 +611,13 @@ cloudflared tunnel --url http://localhost:8080 --protocol http2 --edge-ip-versio
 docker run --rm -it cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:8080 --protocol http2
 ```
 
+Diagnóstico do erro `Failed to initialize DNS local resolver`:
+
+- o *precheck* usar o DNS do Windows e passar, mas o túnel usa um **resolver interno próprio** — por isso a falha aparece só na hora de abrir;
+- se a linha `Registered tunnel connection ... ip=2606:...` mostrar um endereço IPv6, o problema é IPv6 quebrado na rede: force IPv4 com `--edge-ip-version 4`;
+- VPN, Cloudflare WARP e antivírus com filtro de rede também derrubam esse resolver (desligue e teste);
+- `localhost.run` e `localtunnel` usam o DNS do sistema, então funcionam onde o `cloudflared` falha.
+
 Se continuar falhando (VPN, antivírus ou DNS corporativo bloqueando UDP):
 
 ```powershell
