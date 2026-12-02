@@ -15,7 +15,10 @@ export default function LoginPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    // Guardar o formulario antes do await: depois da resposta o React ja
+    // limpou event.currentTarget, e usar o evento retardado quebra a tela.
+    const form = event.currentTarget;
+    const data = new FormData(form);
     setBusy(true);
     try {
       if (mode === "login") {
@@ -23,8 +26,8 @@ export default function LoginPage() {
         navigate(redirectTo, { replace: true });
       } else {
         await register(data.get("name"), data.get("email"), data.get("password"));
+        form.reset();
         setMode("login");
-        event.currentTarget.reset();
       }
     } catch (error) {
       fail(error);
