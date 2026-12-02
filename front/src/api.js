@@ -46,6 +46,25 @@ async function parseResponse(response) {
   }
 }
 
+// O corpo de um erro de infraestrutura costuma vir em HTML (Vercel, Render, proxy).
+// Nesse caso traduzimos o status em algo acionavel em vez de mostrar "Erro HTTP 404".
+const HINTS_POR_STATUS = {
+  404: "A API não foi encontrada neste endereço. Confira o destino do /api no deploy.",
+  502: "O backend não respondeu. Se estiver no plano gratuito, aguarde um minuto e tente de novo.",
+  503: "Serviço indisponível no momento. Tente novamente em instantes.",
+  504: "O backend demorou demais para responder. Tente novamente.",
+};
+
+function mensagemDeErro(status, data) {
+  if (data && typeof data === "object" && (data.error || data.message)) {
+    return data.error || data.message;
+  }
+  if (typeof data === "string" && data.trim() && data.trim().length < 200 && !data.includes("<")) {
+    return data.trim();
+  }
+  return HINTS_POR_STATUS[status] || `Erro HTTP ${status}`;
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, url = "", details = null } = {}) {
     super(message);
@@ -113,7 +132,7 @@ export class HotelApi {
 
           if (!response.ok) {
             const error = new ApiError(
-              data?.error || data?.message || `Erro HTTP ${response.status}`,
+              mensagemDeErro(response.status, data),
               { status: response.status, url, details: data },
             );
 

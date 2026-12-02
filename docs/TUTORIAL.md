@@ -384,6 +384,8 @@ Depois: `docker compose up -d --build`. O Docker Compose aplica o override autom
 
 ## 5. Vercel
 
+> Todas as variáveis do backend e do frontend, com padrão e origem de cada valor: [docs/ENV.md](ENV.md).
+
 ### Se a pasta `front` não aparecer em Root Directory
 
 A Vercel lista os diretórios da **branch de produção** do projeto, que por padrão é `main`. Nesta branch de trabalho a pasta `front` ainda não existe na `main` — o conteúdo está em `arena/af99bce0-spring-hotel`. Por isso o seletor aparece vazio ou sem `front`.
@@ -403,11 +405,19 @@ git ls-tree --name-only origin/arena/af99bce0-spring-hotel | grep front
 ### Opção A: integração nativa da Vercel
 
 1. Na Vercel, clique em **Add New → Project** e importe o repositório.
-2. Configure:
-   - **Root Directory**: `front` (veja o aviso acima se não aparecer);
-   - **Framework Preset**: Vite;
-   - **Build Command**: `npm run build`;
-   - **Output Directory**: `dist`.
+2. Preencha exatamente assim:
+
+| Campo | Valor |
+|---|---|
+| **Project Name** | `spring-hotel` (qualquer nome) |
+| **Framework Preset** | `Vite` |
+| **Root Directory** | `front` (veja o aviso acima se não aparecer) |
+| **Build Command** | `npm run build` |
+| **Output Directory** | `dist` |
+| **Install Command** | `npm ci` |
+| **Environment Variables** | `VITE_API_BASE_URLS` = `/api,https://SEU-GATEWAY.onrender.com` |
+
+`/api` é o caminho same-origin que passa pelo rewrite; a segunda URL é o fallback direto (precisa estar em `APP_CORS_ALLOWED_ORIGINS` no gateway). Se preferir não usar fallback, deixe apenas `VITE_API_BASE_URLS=/api`.
 3. Em `front/vercel.json`, troque o destino do rewrite pela URL real do gateway:
 
 ```json
@@ -443,6 +453,35 @@ https://SEU-PROJETO.vercel.app,http://localhost:5173
 O workflow `Deploy` já possui o job `vercel`. Cadastre os secrets e variables descritos em `docs/DEPLOY.md`. O job usa `RENDER_GATEWAY_URL` para gerar o rewrite antes de publicar.
 
 **Escolha uma opção de deploy do frontend.** Se a integração nativa e o GitHub Actions estiverem ativos ao mesmo tempo, os dois podem publicar o mesmo projeto.
+
+### Se o cadastro (ou login) der 404
+
+Quase sempre significa que o frontend está no ar, mas **não existe backend atrás do `/api`**. O sintoma é um `404` na chamada `POST /api/auth/register`.
+
+Rode o diagnóstico apontando para o site publicado:
+
+```bash
+node scripts/check-deploy.mjs https://SEU-PROJETO.vercel.app
+```
+
+Causas, na ordem em que aparecem:
+
+| Sintoma do script | Causa | Correção |
+|---|---|---|
+| `Actuator responde JSON` falha com 404 | `front/vercel.json` aponta para um backend que não existe (placeholder `hotel-gateway.onrender.com`) | troque o destino do rewrite pela URL real e faça **Redeploy** |
+| `Pagina inicial` falha | projeto/domínio errado na Vercel | confirme o domínio em **Settings → Domains** |
+| `Rota /quartos` falha | `vercel.json` não está sendo lido | **Root Directory** precisa ser `Front`/`front` |
+| `register` 404 com `Actuator` OK | gateway sem `AUTH_SERVICE_HOST` correto | ajuste a variável no gateway |
+| 502/503/504 | backend hibernando (plano gratuito) | aguarde ~1 minuto e repita |
+
+Para conferir o backend isoladamente:
+
+```bash
+node scripts/check-deploy.mjs https://SEU-BACKEND.onrender.com --backend
+curl -s https://SEU-BACKEND.onrender.com/actuator/health
+```
+
+Lembrete do caminho sem cartão: com o túnel do Cloudflare, a URL muda a cada execução — se o deploy foi feito ontem, o `vercel.json` ainda aponta para um endereço morto.
 
 ### Conferir o cookie no navegador
 
@@ -486,7 +525,140 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | CORS bloqueado na Vercel | Inclua a URL exata da Vercel em `APP_CORS_ALLOWED_ORIGINS` |
 | Porta ocupada | Pare o processo local ou altere o mapeamento no `docker-compose.yml` |
 
-## 8. Como testar o deploy
+## 8. Demo de um dia sem cartão
+
+Três fatos importantes antes de escolher o caminho:
+
+1. O Render **não cobra** por web services no plano `free`, mas em algumas contas ele pede um cartão apenas para verificação de identidade (uma autorização de US$ 1, cancelada em seguida). Não existe contorno oficial — se a conta for marcada, o serviço não é criado sem o cartão.
+2. Mesmo passando por isso, o `render.yaml` usa **serviços privados** (`pserv`) para auth, quartos e reservas, e eles **não têm plano gratuito**. Só o gateway é free.
+3. A Vercel não precisa de cartão para projetos de hobby.
+
+Para uma demonstração de um dia, o caminho mais barato é rodar o backend na sua máquina e expor por um túnel:
+
+```bash
+# 1. backend completo local
+docker compose up -d --build
+
+# 2. túnel público sem conta e sem cartão (Cloudflare quick tunnel)
+cloudflared tunnel --url http://localhost:8080
+# copie a URL gerada, algo como https://algum-nome-aleatorio.trycloudflare.com
+```
+
+O `cloudflared` precisa estar instalado. No **Windows**, se aparecer
+`'cloudflared' não é reconhecido...`, escolha uma das opções:
+
+```powershell
+# opção 1 - winget (depois feche e reabra o PowerShell)
+winget install --id Cloudflare.cloudflared
+
+# opção 2 - executavel portatil, sem instalar
+curl.exe -L -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+.\cloudflared.exe tunnel --url http://localhost:8080
+
+# opção 3 - pelo proprio Docker, sem instalar nada no Windows
+docker run --rm -it cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:8080
+```
+
+No PowerShell, use `curl.exe` (com `.exe`): `curl` sozinho é um alias para `Invoke-WebRequest` e não aceita `-L -o`.
+
+Alternativa sem Cloudflare, usando o cliente SSH nativo do Windows 10/11:
+
+```powershell
+ssh -R 80:localhost:8080 nokey@localhost.run
+```
+
+O terminal imprime a URL pública (`https://xxxx.lhr.life`). A sessão fica aberta enquanto o comando estiver rodando.
+
+No `front/vercel.json`, aponte o rewrite para essa URL:
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://algum-nome-aleatorio.trycloudflare.com/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+Na Vercel, defina `VITE_API_BASE_URLS=/api` e faça **Redeploy**. Como o navegador fala apenas com a Vercel (same-origin) e a Vercel encaminha para o túnel, cookie e CORS funcionam sem configuração extra.
+
+Cuidados da demo:
+
+- a URL do quick tunnel muda a cada execução: atualize `vercel.json` e faça redeploy;
+- mantenha o computador ligado com o `docker compose` rodando;
+- se usar o fallback direto (`VITE_API_BASE_URLS=/api,https://tunel...`), a origem da Vercel precisa estar em `APP_CORS_ALLOWED_ORIGINS`.
+
+Alternativas sem cartão: **GitHub Codespaces** (roda `docker compose` e encaminha a porta publicamente) ou **Railway** (crédito inicial de US$ 5).
+
+## 9. Testar em outra máquina (sem Render)
+
+Três caminhos, do mais simples ao mais independente.
+
+### 9.1 Pela internet, com túnel (recomendado)
+
+O backend roda na sua máquina, o frontend na Vercel, e o outro computador só abre o link da Vercel.
+
+Se o `cloudflared` falhar com `Failed to initialize DNS local resolver`, tente nesta ordem:
+
+```powershell
+# 1. forca HTTP/2 em vez de QUIC (contorna bloqueio de UDP 53/7844)
+cloudflared tunnel --url http://localhost:8080 --protocol http2
+
+# 2. força IPv4 no edge
+cloudflared tunnel --url http://localhost:8080 --protocol http2 --edge-ip-version 4
+
+# 3. pelo Docker, que usa o resolver do próprio container
+docker run --rm -it cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:8080 --protocol http2
+```
+
+Diagnóstico do erro `Failed to initialize DNS local resolver`:
+
+- o *precheck* usar o DNS do Windows e passar, mas o túnel usa um **resolver interno próprio** — por isso a falha aparece só na hora de abrir;
+- se a linha `Registered tunnel connection ... ip=2606:...` mostrar um endereço IPv6, o problema é IPv6 quebrado na rede: force IPv4 com `--edge-ip-version 4`;
+- VPN, Cloudflare WARP e antivírus com filtro de rede também derrubam esse resolver (desligue e teste);
+- `localhost.run` e `localtunnel` usam o DNS do sistema, então funcionam onde o `cloudflared` falha.
+
+Se continuar falhando (VPN, antivírus ou DNS corporativo bloqueando UDP):
+
+```powershell
+# alternativa 1 - SSH nativo do Windows, só usa TCP 22
+ssh -R 80:localhost:8080 nokey@localhost.run
+
+# alternativa 2 - localtunnel pelo npm
+npx localtunnel --port 8080
+```
+
+O `localtunnel` mostra uma página pedindo "tunnel password". Ela quer o **IPv4 público** da máquina que abriu o túnel (`curl.exe ifconfig.me`) — o campo vem preenchido com IPv6 e por isso aparece "endpoint IP is not correct". Digite o IPv4 mostrado em "This tunnel is hosted by".
+
+> Atenção: essa página de aviso **quebra o rewrite da Vercel**, porque a Vercel recebe HTML em vez de JSON. O `localtunnel` serve para abrir o backend direto no navegador, não para o frontend publicado. Para o frontend na Vercel, use `cloudflared` ou `localhost.run`, que não têm interstitial.
+
+### 9.2 Pela rede local (sem internet)
+
+Serve quando o outro computador está no mesmo Wi-Fi/roteador.
+
+```powershell
+# 1. descubra o IPv4 da sua máquina
+ipconfig          # ex.: 192.168.0.10
+
+# 2. libere a origem do front no gateway e suba o backend
+$env:APP_CORS_ALLOWED_ORIGINS="http://192.168.0.10:4173"
+docker compose up -d --build
+
+# 3. gere o build do front apontando para a API na rede
+cd front
+"VITE_API_BASE_URLS=http://192.168.0.10:8080" | Out-File -Encoding ascii .env.local
+npm ci
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4173
+```
+
+No outro computador, abra `http://192.168.0.10:4173`. Se o Windows perguntar, permita o acesso na rede privada no firewall.
+
+### 9.3 Tudo público, sem túnel
+
+Publicar o backend no Render ou em outra nuvem e o frontend na Vercel. É o caminho de produção descrito nas seções 5 e 6, mas depende de cartão (verificação de conta) e de serviços pagos para os três serviços privados.
+
+## 9. Como testar o deploy
 
 Teste em camadas, da mais barata para a mais cara.
 
@@ -546,7 +718,7 @@ Para isso `APP_CORS_ALLOWED_ORIGINS` no gateway precisa conter essa mesma origem
 | CORS | preflight de `OPTIONS /rooms` com a origem do front |
 | Frontend | refresh em `/reservas` e `/canceladas` não dá 404 |
 
-## 9. Como testar o RabbitMQ
+## 10. Como testar o RabbitMQ
 
 Troca de mensagens do sistema:
 
@@ -637,7 +809,7 @@ Também vale parar apenas o `reservation-service`, criar mensagens e ver a fila 
 
 No painel do CloudAMQP use **Queues** para ver as mesmas filas e consumidores. Se as filas não aparecerem, o serviço não conectou: confira `SPRING_RABBITMQ_ADDRESSES`, usuário, senha, vhost e se `SPRING_RABBITMQ_SSL_ENABLED=true` com porta `5671`.
 
-## 10. Windows
+## 11. Windows
 
 O Docker Desktop e o `docker compose` funcionam no PowerShell normalmente. As diferenças aparecem em comandos de shell:
 

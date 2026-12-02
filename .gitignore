@@ -8,3 +8,8 @@ dist/
 .env
 .env.local
 .vercel/
+
+# binarios baixados para demonstracao (tunel, CLI)
+cloudflared*
+ngrok*
+localtunnel*

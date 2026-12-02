@@ -15,6 +15,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 **Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
 **Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
+**Variáveis de ambiente (todas, com onde cadastrar):** [docs/ENV.md](docs/ENV.md).
 **Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
 
 ## Rodar tudo com Docker
@@ -34,6 +35,7 @@ bash scripts/smoke-test.sh http://localhost:8080
 
 # Windows/PowerShell ou qualquer sistema com Node 18+ (sem curl, jq ou WSL)
 node scripts/smoke-test.mjs http://localhost:8080
+node scripts/check-deploy.mjs https://seu-site.vercel.app   # diagnostico do deploy
 ```
 
 - Gateway: `http://localhost:8080`
