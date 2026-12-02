@@ -55,6 +55,34 @@ O Render não fornece MongoDB nem RabbitMQ como banco gerenciado pelo Blueprint.
 
 > Os serviços `hotel-auth`, `hotel-room` e `hotel-reservation` são privados de propósito. Se fossem públicos, um cliente poderia chamar a porta do reservation diretamente e falsificar `X-User-Id`/`X-User-Role`, ignorando o gateway.
 
+### Criar os serviços manualmente (sem Blueprint)
+
+Se preferir o caminho do painel, **New → Web Service** para cada back-end. O campo **Start Command fica vazio**: a imagem Docker já traz o comando de inicialização no `ENTRYPOINT` do Dockerfile.
+
+**Gateway (público, plano Free):**
+
+| Campo | Valor |
+|---|---|
+| Language / Runtime | **Docker** |
+| Root Directory | `gateway-service` |
+| Dockerfile Path | `Dockerfile` |
+| Start Command | *(deixe vazio)* |
+| Health Check Path | `/actuator/health` |
+| Instance Type | Free |
+| Env vars | `JWT_SECRET`, `AUTH_COOKIE_NAME`, `APP_CORS_ALLOWED_ORIGINS`, `AUTH_SERVICE_HOST`, `ROOM_SERVICE_HOST`, `RESERVATION_SERVICE_HOST` |
+
+**Auth, quartos e reservas (privados):** mesmos campos, trocando `Root Directory` para `auth-service`, `room-service` ou `reservation-service`, tipo **Private Service** (não tem plano gratuito) e as env vars do bloco correspondente do `.env.example`.
+
+**Frontend:** não crie Web Service. O `front` não tem script `start` e um servidor Node não é necessário para uma SPA. Use **Static Site**:
+
+| Campo | Valor |
+|---|---|
+| Root Directory | `front` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+
+Ou simplesmente mantenha o frontend na Vercel, como o resto da documentação assume.
+
 ## 3. Deploy hooks do Render no GitHub
 
 Para cada serviço, copie **Settings → Deploy Hook** e cadastre em **GitHub → Settings → Secrets and variables → Actions → Secrets**:
