@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://hotel-gateway.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [

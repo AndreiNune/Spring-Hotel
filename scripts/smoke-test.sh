@@ -143,9 +143,34 @@ CODE="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/rooms")"
 [ "$CODE" = 401 ] || fail "GET /rooms sem token deveria retornar 401, retornou $CODE"
 GUEST_LOGIN="$(curl -fsS "${JSON[@]}" -d "{\"email\":\"$EMAIL\",\"password\":\"123456\"}" "$BASE_URL/auth/login")"
 GUEST_TOKEN="$(json '.token' "$GUEST_LOGIN")"
+GUEST_USER_ID="$(json '.userId' "$GUEST_LOGIN")"
 CODE="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
   -d '{"number":"X","type":"CASAL","dailyRate":10,"capacity":1}' "$BASE_URL/rooms")"
 [ "$CODE" = 403 ] || fail "POST /rooms como HOSPEDE deveria retornar 403, retornou $CODE"
 curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/rooms" >/dev/null || fail "HOSPEDE deveria listar quartos"
+
+log "HOSPEDE reserva quarto e confirma de forma assincrona"
+GUEST_ROOM="$(curl -fsS "${AUTH[@]}" "${JSON[@]}" \
+  -d "{\"number\":\"G$(date +%s%N)\",\"type\":\"CASAL\",\"dailyRate\":150,\"capacity\":2}" \
+  "$BASE_URL/rooms")"
+GUEST_ROOM_ID="$(json '.id' "$GUEST_ROOM")"
+GUEST_RES="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
+  -d "{\"roomId\":\"$GUEST_ROOM_ID\",\"checkIn\":\"$(date -u -d '+40 days' +%F)\",\"checkOut\":\"$(date -u -d '+42 days' +%F)\"}" \
+  "$BASE_URL/reservations")"
+GUEST_RES_ID="$(json '.id' "$GUEST_RES")"
+[ "$(json '.status' "$GUEST_RES")" = "PENDENTE" ] || fail "Reserva do HOSPEDE nao nasceu PENDENTE"
+GUEST_STATUS=""
+for attempt in $(seq 1 30); do
+  GUEST_DETAIL="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations/$GUEST_RES_ID")"
+  GUEST_STATUS="$(json '.status' "$GUEST_DETAIL")"
+  [ "$GUEST_STATUS" = "CONFIRMADA" ] && break
+  [ "$GUEST_STATUS" = "RECUSADA" ] && fail "Room-service recusou a reserva do HOSPEDE"
+  sleep 1
+done
+[ "$GUEST_STATUS" = "CONFIRMADA" ] || fail "Reserva do HOSPEDE nao confirmou (status=$GUEST_STATUS)"
+curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
+  | jq -e --arg id "$GUEST_RES_ID" 'any(.[]; .id == $id)' >/dev/null || fail "Reserva do HOSPEDE nao aparece na lista"
+curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
+  | jq -e --arg uid "$GUEST_USER_ID" 'all(.[]; .userId == $uid)' >/dev/null || fail "HOSPEDE viu reservas de outros usuarios"
 
 log "Todos os endpoints implementados passaram no teste de fumaca."

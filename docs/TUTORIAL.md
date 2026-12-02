@@ -122,7 +122,19 @@ npm run dev
 
 Abra http://localhost:5173. O Vite encaminha `/api` para `http://localhost:8080`, então não é necessário configurar CORS nesse modo.
 
-### Roteiro manual
+### Páginas do frontend (React + React Router)
+
+| Rota | Conteúdo | Quem acessa |
+|---|---|---|
+| `/login` | entrada e cadastro de hóspede | visitantes |
+| `/quartos` | lista de quartos, filtro de datas e botão **Reservar neste período** | todos autenticados |
+| `/reservas` | reservas do usuário (hóspede) ou todas (staff) | todos autenticados |
+| `/reservas?quarto=<id>&checkIn=...&checkOut=...` | somente as reservas daquele quarto + painel para confirmar a reserva | todos autenticados |
+| `/admin` | cadastro e remoção de quartos | apenas `ADMIN` |
+
+O link **Administração** só aparece para `ADMIN`; para hóspede e recepção a rota nem é montada, e o acesso direto pela URL redireciona para `/quartos`.
+
+### Roteiro manual como administrador
 
 1. Entre com `admin@hotel.com` / `admin123`.
 2. Em **Administração**, cadastre um quarto, por exemplo:
@@ -132,14 +144,25 @@ Abra http://localhost:5173. O Vite encaminha `/api` para `http://localhost:8080`
    - capacidade `2`;
    - status `DISPONIVEL`.
 3. Em **Quartos**, escolha check-in/check-out e clique em **Consultar livres**.
-4. Clique em **Reservar neste período**.
-5. Em **Reservas**, aguarde a reserva sair de `PENDENTE` para `CONFIRMADA`.
-6. Clique em **Adicionar hóspede**, preencha nome e documento.
+4. Clique em **Reservar neste período**: a aplicação abre `/reservas` filtrada pelo quarto escolhido, com o painel **Confirmar reserva**.
+5. Confirme. A reserva nasce `PENDENTE` e vira `CONFIRMADA` em segundos.
+6. Na própria página do quarto, use **Adicionar hóspede**, preencha nome e documento.
 7. Faça **Check-in** e depois **Check-out**.
-8. Recarregue a página: a sessão deve continuar pelo cookie HttpOnly.
+8. Recarregue a página: a sessão continua pelo cookie HttpOnly.
 9. Clique em **Sair**: o cookie é expirado e a tela de login volta.
 
-Para testar o perfil de hóspede, cadastre uma conta nova pela tela de login. Esse perfil pode consultar quartos e gerenciar as próprias reservas, mas não pode criar quartos.
+Na lista de reservas, a coluna **Quarto** mostra o número do quarto (por exemplo `101`). Se o quarto tiver sido removido, aparece um atalho `#` com o final do identificador.
+
+### Roteiro manual como hóspede
+
+1. Na tela de login, use a aba **Cadastrar** e crie uma conta (o perfil é sempre `HOSPEDE`).
+2. Entre com a conta criada.
+3. Confirme que **não existe** o link **Administração** no topo.
+4. Em **Quartos**, escolha as datas, consulte os livres e clique em **Reservar neste período**.
+5. A página abre somente com as reservas **desse quarto** para o seu usuário; clique em **Confirmar reserva**.
+6. A reserva passa para `CONFIRMADA` e você pode cancelá-la enquanto estiver `PENDENTE` ou `CONFIRMADA`.
+
+Hóspede não faz check-in, check-out nem cadastra hóspedes: essas ações são de `ADMIN`/`RECEPCIONISTA` e continuam bloqueadas pela API.
 
 ## 4. MongoDB
 
@@ -173,31 +196,100 @@ use reservationdb
 db.reservations.find().pretty()
 ```
 
-### MongoDB Atlas para nuvem
+### O que é o MongoDB Atlas
 
-1. Crie um cluster gratuito/de testes no Atlas.
-2. Em **Database Access**, crie um usuário com senha forte.
-3. Em **Network Access**, libere o acesso necessário. Para testes locais, prefira seu IP; para Render, siga as recomendações de rede do provedor. Evite `0.0.0.0/0` em produção.
-4. Copie a connection string `mongodb+srv://...`.
-5. Use um banco diferente para cada serviço:
+Atlas é o **MongoDB gerenciado na nuvem**, da própria MongoDB. Em vez de instalar e manter o banco numa máquina, você cria um cluster e recebe uma URI pronta (`mongodb+srv://...`). O Atlas cuida de backup, monitoramento, atualizações, réplicas e disponibilidade.
+
+Neste projeto ele substitui apenas o container `mongo` do `docker-compose.yml`; os três services continuam iguais, cada um apontando `MONGODB_URI` para um banco diferente (`authdb`, `roomdb`, `reservationdb`).
+
+### Como criar um cluster de testes (gratuito)
+
+1. Crie a conta em <https://www.mongodb.com/cloud/atlas/register>.
+2. **Create** → escolha **M0** (o plano gratuito de testes). O M0 é compartilhado, tem limite de armazenamento e é suficiente para desenvolvimento, demonstração e portfólio.
+3. Escolha o provedor e a região mais próxima dos seus serviços no Render (ex.: AWS `sa-east-1` para São Paulo).
+4. Em **Database Access**, crie um usuário de banco com senha forte. Esse usuário é diferente do login do site do Atlas.
+5. Em **Network Access**, adicione os IPs que vão acessar:
+   - `Meu IP` para testes locais;
+   - os IPs de saída do Render para os serviços em nuvem. Serviços web do Render saem por IPs dinâmicos; para testes você pode usar `0.0.0.0/0` temporariamente e **remover depois**. Em produção, prefira conexões privadas/peering ou um plano com IP fixo.
+6. Clique em **Connect → Drivers** e copie a string:
 
 ```text
-Auth:     mongodb+srv://USUARIO:SENHA@CLUSTER/authdb?retryWrites=true&w=majority
-Quartos:  mongodb+srv://USUARIO:SENHA@CLUSTER/roomdb?retryWrites=true&w=majority
-Reservas: mongodb+srv://USUARIO:SENHA@CLUSTER/reservationdb?retryWrites=true&w=majority
+mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
 ```
 
-No Render, coloque cada URI na variável `MONGODB_URI` do respectivo serviço. Para usar Atlas no Docker local, substitua os três valores de `MONGODB_URI` no `docker-compose.yml`.
+7. Acrescente o nome do banco de cada serviço antes do `?`:
 
+```text
+Auth:     mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/authdb?retryWrites=true&w=majority
+Quartos:  mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/roomdb?retryWrites=true&w=majority
+Reservas: mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/reservationdb?retryWrites=true&w=majority
+```
+
+8. Teste a conexão antes de configurar o Render:
+
+```bash
+# com o mongosh instalado
+mongosh "mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/authdb"
+
+# ou via Docker, sem instalar nada
+docker run --rm -it mongo:7 mongosh "mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/authdb"
+```
+
+Dentro do shell:
+
+```javascript
+db.users.countDocuments()
+```
+
+9. No Render, coloque cada URI na variável `MONGODB_URI` do respectivo serviço. Para usar Atlas no Docker local, substitua os três valores de `MONGODB_URI` no `docker-compose.yml` (ou crie um `docker-compose.override.yml`).
+
+> Se a senha tiver caracteres como `@`, `:`, `/` ou `#`, use a versão codificada (`%40`, `%3A`, `%2F`, `%23`) ou escolha uma senha só com letras e números.
+>
 > O Atlas guarda os dados, mas as reservas também dependem do RabbitMQ. Para um ambiente de nuvem, configure um RabbitMQ acessível, como CloudAMQP. No CloudAMQP, normalmente use porta `5671`, SSL ligado e o vhost informado pelo provedor.
 
+### Alternativa gratuita: Atlas + backend local
+
+Se o objetivo é só estudar, o caminho mais econômico é manter o backend em Docker na sua máquina e usar o Atlas apenas como banco. Nesse caso, troque as três URIs:
+
+```yaml
+# docker-compose.override.yml
+services:
+  auth-service:
+    environment:
+      MONGODB_URI: mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/authdb?retryWrites=true&w=majority
+  room-service:
+    environment:
+      MONGODB_URI: mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/roomdb?retryWrites=true&w=majority
+  reservation-service:
+    environment:
+      MONGODB_URI: mongodb+srv://USUARIO:SENHA@cluster0.xxxxx.mongodb.net/reservationdb?retryWrites=true&w=majority
+```
+
+Depois: `docker compose up -d --build`. O Docker Compose aplica o override automaticamente.
+
 ## 5. Vercel
+
+### Se a pasta `front` não aparecer em Root Directory
+
+A Vercel lista os diretórios da **branch de produção** do projeto, que por padrão é `main`. Nesta branch de trabalho a pasta `front` ainda não existe na `main` — o conteúdo está em `arena/af99bce0-spring-hotel`. Por isso o seletor aparece vazio ou sem `front`.
+
+Como resolver, em ordem de preferência:
+
+1. **Ajustar a branch do projeto**: em **Settings → Git → Production Branch**, selecione `arena/af99bce0-spring-hotel`; depois recarregue a página de importação/settings.
+2. **Mesclar na `main`**: quando o trabalho for aprovado, o merge faz `front` existir na branch padrão e nada mais precisa ser ajustado.
+3. **Digitar o caminho**: o campo **Root Directory** é pesquisável e aceita `front` digitado, mesmo que não esteja na lista.
+
+Se a Vercel mostrar `front` como submódulo ou não listar nada, confirme que a branch escolhida é a que contém `front/package.json`:
+
+```bash
+git ls-tree --name-only origin/arena/af99bce0-spring-hotel | grep front
+```
 
 ### Opção A: integração nativa da Vercel
 
 1. Na Vercel, clique em **Add New → Project** e importe o repositório.
 2. Configure:
-   - **Root Directory**: `front`;
+   - **Root Directory**: `front` (veja o aviso acima se não aparecer);
    - **Framework Preset**: Vite;
    - **Build Command**: `npm run build`;
    - **Output Directory**: `dist`.
@@ -266,6 +358,9 @@ Não basta trocar `pserv` por `web` gratuito: os backends ficariam públicos e p
 | `no configuration file provided: not found` | Você não está na pasta que contém o `docker-compose.yml`, ou está na `main`, que ainda não tem esse arquivo. Rode `pwd`, `git branch --show-current` e `ls docker-compose.yml`; se necessário, `git checkout arena/af99bce0-spring-hotel` |
 | `execvpe(/bin/bash) failed: No such file or directory` | O `bash` do Windows é o atalho do WSL e não há distribuição utilizável. Use `node scripts/smoke-test.mjs http://localhost:8080` ou o Git Bash |
 | `jq: command not found` | Instale o `jq` ou use o script Node, que não tem dependências externas |
+| `front` não aparece em **Root Directory** na Vercel | A branch de produção do projeto é `main`, que ainda não tem `front`. Troque em **Settings → Git → Production Branch** ou digite `front` no campo |
+| Página da Vercel retorna 404 ao recarregar `/quartos` | Falta o fallback de SPA no `front/vercel.json`; ele já existe com `"/(.*)" → "/index.html"` |
+| Reserva mostra `#a1b2c3` no lugar do número | O quarto foi removido e não está mais na listagem; o front mostra o final do id como fallback |
 | `docker compose up` não fica saudável | Rode `docker compose ps` e `docker compose logs --no-color` |
 | Login retorna `401` | Confira admin/senha e se `JWT_SECRET` é igual no auth e gateway |
 | `/auth/me` retorna `401` após login | Confira cookie, CORS com credenciais e o rewrite `/api` |

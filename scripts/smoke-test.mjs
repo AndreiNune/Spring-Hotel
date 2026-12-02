@@ -318,6 +318,43 @@ async function main() {
   const guestRooms = await request('GET', '/rooms', { token: guestToken });
   assert(guestRooms.status === 200, 'HOSPEDE deveria listar quartos');
 
+  log('HOSPEDE reserva quarto e confirma de forma assincrona');
+  const guestRoom = await request('POST', '/rooms', {
+    token,
+    body: { number: unique('G'), type: 'CASAL', dailyRate: 150, capacity: 2 },
+  });
+  assert(guestRoom.status >= 200 && guestRoom.status < 300, `Quarto para o hospede retornou ${guestRoom.status}`);
+  const guestRoomId = guestRoom.json.id;
+
+  const guestReservation = await request('POST', '/reservations', {
+    token: guestToken,
+    body: { roomId: guestRoomId, checkIn: isoDate(40), checkOut: isoDate(42) },
+  });
+  assert(guestReservation.status === 202, `Reserva do HOSPEDE deveria retornar 202, retornou ${guestReservation.status}`);
+  assert(guestReservation.json?.status === 'PENDENTE', 'Reserva do HOSPEDE nao nasceu PENDENTE');
+  const guestReservationId = guestReservation.json.id;
+
+  let guestStatus = '';
+  for (let attempt = 1; attempt <= 30; attempt += 1) {
+    const detail = await request('GET', `/reservations/${guestReservationId}`, { token: guestToken });
+    guestStatus = detail.json?.status;
+    if (guestStatus === 'CONFIRMADA') break;
+    if (guestStatus === 'RECUSADA') fail('Room-service recusou a reserva do HOSPEDE');
+    await sleep(1000);
+  }
+  assert(guestStatus === 'CONFIRMADA', `Reserva do HOSPEDE nao confirmou (status=${guestStatus})`);
+
+  const guestList = await request('GET', '/reservations', { token: guestToken });
+  assert(guestList.status === 200, `Reservas do HOSPEDE retornaram ${guestList.status}`);
+  assert(
+    Array.isArray(guestList.json) && guestList.json.some((item) => item.id === guestReservationId),
+    'Reserva do HOSPEDE nao aparece na lista',
+  );
+  assert(
+    guestList.json.every((item) => item.userId === guestLogin.json.userId),
+    'HOSPEDE nao deveria ver reservas de outros usuarios',
+  );
+
   log('Todos os endpoints implementados passaram no teste de fumaca.');
 }
 

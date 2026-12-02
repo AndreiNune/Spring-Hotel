@@ -1,6 +1,6 @@
 # Spring Hotel
 
-Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway reativo, frontend Vite e deploy em Render/Vercel.
+Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway reativo, frontend React (Vite) e deploy em Render/Vercel.
 
 ## Serviços
 
@@ -10,7 +10,7 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 | `auth-service` | 8081 | Usuários, login, cookie HttpOnly e emissão de JWT |
 | `room-service` | 8082 | Quartos, disponibilidade e lock otimista das reservas |
 | `reservation-service` | 8083 | Reservas, hóspedes, check-in/check-out |
-| `front` | 5173 | Frontend Vite; em produção é publicado na Vercel |
+| `front` | 5173 | Frontend React + Vite com páginas separadas; em produção é publicado na Vercel |
 
 **Tutorial de testes, Docker, MongoDB e Vercel:** [docs/TUTORIAL.md](docs/TUTORIAL.md).
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
@@ -49,6 +49,16 @@ cp .env.example .env
 npm ci
 npm run dev
 ```
+
+Stack: React 18, React Router 6 e Vite. As telas são rotas separadas:
+
+| Rota | Tela |
+|---|---|
+| `/login` | entrada e cadastro de hóspede |
+| `/quartos` | quartos, filtro por datas e botão de reservar |
+| `/reservas` | reservas do usuário (hóspede) ou de todos (staff) |
+| `/reservas?quarto=<id>&checkIn=...&checkOut=...` | apenas as reservas do quarto escolhido, com o painel de confirmação |
+| `/admin` | cadastro e remoção de quartos (somente `ADMIN`) |
 
 Acesse `http://localhost:5173`. O proxy `/api` do Vite encaminha para o gateway em `http://localhost:8080`.
 

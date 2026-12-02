@@ -76,9 +76,10 @@ Em **Variables**, cadastre:
 ## 4. Projeto na Vercel
 
 1. Crie um projeto na Vercel apontando para este repositório.
-2. Configure **Root Directory** como `front`, framework **Vite**, build `npm run build` e output `dist`.
-3. Obtenha os IDs do projeto (em `front/.vercel/project.json` após `vercel link`, ou nas configurações da Vercel).
-4. Cadastre em **GitHub Secrets**:
+2. Se a pasta `front` não aparecer na lista de **Root Directory**, verifique a branch do projeto. A Vercel lista os diretórios da branch de produção (`main` por padrão), e nesta branch de trabalho a pasta só existe em `arena/af99bce0-spring-hotel`. Ajuste **Settings → Git → Production Branch** para a branch de trabalho (ou faça o merge na `main`) e recarregue a lista. Também é possível digitar `front` no campo.
+3. Configure **Root Directory** como `front`, framework **Vite**, build `npm run build` e output `dist`.
+4. Obtenha os IDs do projeto (em `front/.vercel/project.json` após `vercel link`, ou nas configurações da Vercel).
+5. Cadastre em **GitHub Secrets**:
 
 | Secret |
 |---|
