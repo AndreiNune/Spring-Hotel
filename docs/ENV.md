@@ -74,7 +74,9 @@ As mesmas variáveis do `room-service`, trocando apenas o banco:
 | `RESERVATION_SERVICE_HOST` | `localhost` | `hotel-reservation` |
 | `REPORT_SERVICE_HOST` | `localhost` | não usado (rota `/reports` devolve `503` pelo fallback) |
 
-Sem vírgula sobrando: `APP_CORS_ALLOWED_ORIGINS` aceita lista separada por vírgulas, com `https://` e sem barra no final.
+Sem vírgula sobrando: `APP_CORS_ALLOWED_ORIGINS` aceita lista separada por vírgulas, com `https://` e sem barra no final. Aceita curinga: `https://*.vercel.app` libera o domínio de produção e os previews do projeto.
+
+> **403 nas chamadas de escrita (login, cadastro, reserva)**: é o filtro CORS do gateway recusando a origem. O navegador manda `Origin` em `POST`; se a origem não estiver na lista, o Spring responde `403 Invalid CORS request`. `GET` e `curl` normalmente não enviam `Origin`, por isso só as ações falham. Confira a origem exata do site na Vercel e reinicie o gateway.
 
 ## 4. Frontend (build da Vercel)
 

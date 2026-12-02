@@ -454,6 +454,24 @@ O workflow `Deploy` já possui o job `vercel`. Cadastre os secrets e variables d
 
 **Escolha uma opção de deploy do frontend.** Se a integração nativa e o GitHub Actions estiverem ativos ao mesmo tempo, os dois podem publicar o mesmo projeto.
 
+### Se o cadastro (ou login) der 403
+
+`403 Invalid CORS request` = a origem do site não está liberada no gateway. O navegador envia `Origin` em `POST`, então login, cadastro e reserva falham — enquanto as telas abrem normalmente, porque `GET` não manda esse cabeçalho.
+
+No Docker local:
+
+```powershell
+$env:APP_CORS_ALLOWED_ORIGINS="https://SEU-PROJETO.vercel.app,https://*.vercel.app,http://localhost:5173"
+docker compose up -d gateway-service
+```
+
+Para confirmar a causa antes de mudar nada:
+
+```powershell
+curl.exe -i -X POST http://localhost:8080/auth/register -H "Origin: https://outro-site.com" -H "Content-Type: application/json" -d "{}"
+# resposta 403 com corpo "Invalid CORS request" confirma o filtro de CORS
+```
+
 ### Se o cadastro (ou login) der 404
 
 Quase sempre significa que o frontend está no ar, mas **não existe backend atrás do `/api`**. O sintoma é um `404` na chamada `POST /api/auth/register`.
