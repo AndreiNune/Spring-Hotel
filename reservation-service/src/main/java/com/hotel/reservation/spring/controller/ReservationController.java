@@ -66,7 +66,7 @@ public class ReservationController {
         return respond(service.cancel(id, new Requester(userId, role)), role);
     }
 
-    /** Coloca um acompanhante na estadia: equipe ou o dono da reserva. */
+    /** Coloca um acompanhante na estadia: somente ADMIN ou RECEPCIONISTA. */
     @PostMapping("/{id}/guests")
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse addGuest(@PathVariable String id,
@@ -76,7 +76,7 @@ public class ReservationController {
         return respond(service.addGuest(id, req.name(), req.document(), new Requester(userId, role)), role);
     }
 
-    /** Tira um acompanhante da estadia: equipe ou o dono da reserva. */
+    /** Tira um acompanhante da estadia: somente ADMIN ou RECEPCIONISTA. */
     @DeleteMapping("/{id}/guests/{guestId}")
     public ReservationResponse removeGuest(@PathVariable String id,
                                            @PathVariable String guestId,

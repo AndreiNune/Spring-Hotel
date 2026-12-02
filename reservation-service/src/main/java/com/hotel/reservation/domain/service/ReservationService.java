@@ -112,16 +112,17 @@ public class ReservationService {
 
     // ---------------- hospedes: colocar / tirar ----------------
 
+    /** Acompanhantes sao gerenciados apenas pela equipe (ADMIN ou RECEPCIONISTA). */
     public Reservation addGuest(String id, String name, String document, Requester who) {
         return mutate(id, r -> {
-            requireOwnerOrStaff(r, who);
+            requireStaff(who);
             r.addGuest(name, document);
         });
     }
 
     public Reservation removeGuest(String id, String guestId, Requester who) {
         return mutate(id, r -> {
-            requireOwnerOrStaff(r, who);
+            requireStaff(who);
             r.removeGuest(guestId);
         });
     }

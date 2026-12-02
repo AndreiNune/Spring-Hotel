@@ -25,7 +25,7 @@ Cada serviço lê as variáveis no `application.yml` (`${VARIAVEL:valor-padrao}`
 | `AUTH_COOKIE_DOMAIN` | vazio | vazio (cookie do próprio domínio) | `auth-service` |
 | `APP_ADMIN_NAME` | `Administrador` | `Administrador` | `auth-service` |
 | `APP_ADMIN_EMAIL` | `admin@hotel.com` | `admin@hotel.com` | `auth-service` |
-| `APP_ADMIN_PASSWORD` | `admin123` | senha forte (**obrigatório trocar**) | `auth-service` |
+| `APP_ADMIN_PASSWORD` | valor de desenvolvimento do compose | senha forte (**obrigatório definir**) | `auth-service` |
 
 > `JWT_SECRET` com menos de 32 caracteres derruba a aplicação na subida. Em produção use `Secure=true` e `SameSite=None` — o frontend na Vercel é outro domínio.
 

@@ -358,19 +358,32 @@ async function main() {
     'HOSPEDE nao deveria ver reservas de outros usuarios',
   );
 
-  log('HOSPEDE gerencia acompanhantes da propria reserva e ve documento mascarado');
-  const guestAdded = await request('POST', `/reservations/${guestReservationId}/guests`, {
-    token: guestToken,
+  log('Equipe cadastra acompanhante; hospede ve o documento mascarado');
+  const staffAdded = await request('POST', `/reservations/${guestReservationId}/guests`, {
+    token,
     body: { name: 'Acompanhante Teste', document: '123.456.789-00' },
   });
-  assert(guestAdded.status === 201, `Dono deveria incluir acompanhante, retornou ${guestAdded.status}`);
-  const maskedGuest = guestAdded.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
-  assert(maskedGuest, 'Acompanhante nao foi incluido');
-  assert(maskedGuest.document.includes('*'), `Documento deveria vir mascarado, veio ${maskedGuest.document}`);
-
-  const staffView = await request('GET', `/reservations/${guestReservationId}`, { token });
-  const fullGuest = staffView.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
+  assert(staffAdded.status === 201, `Equipe deveria incluir acompanhante, retornou ${staffAdded.status}`);
+  const fullGuest = staffAdded.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
   assert(fullGuest?.document === '123.456.789-00', 'Equipe deveria ver o documento completo');
+
+  const guestView = await request('GET', `/reservations/${guestReservationId}`, { token: guestToken });
+  const maskedGuest = guestView.json?.guests?.find((guest) => guest.name === 'Acompanhante Teste');
+  assert(maskedGuest, 'Hospede deveria ver o acompanhante na lista');
+  assert(
+    maskedGuest.document.includes('*'),
+    `Documento deveria vir mascarado para o hospede, veio ${maskedGuest.document}`,
+  );
+
+  log('HOSPEDE nao pode incluir acompanhante (403)');
+  const guestAttempt = await request('POST', `/reservations/${guestReservationId}/guests`, {
+    token: guestToken,
+    body: { name: 'Nao Pode', document: '000' },
+  });
+  assert(
+    guestAttempt.status === 403,
+    `Hospede deveria receber 403 ao incluir acompanhante, retornou ${guestAttempt.status}`,
+  );
 
   log('Outro hospede nao pode mexer na reserva alheia');
   const intruderEmail = `${unique('intruso')}@hotel.com`;

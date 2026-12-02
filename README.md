@@ -16,6 +16,9 @@ Plataforma de hotelaria com Spring Boot 3, Java 21, MongoDB, RabbitMQ, gateway r
 **Mapeamento completo dos endpoints:** [docs/API.md](docs/API.md).
 **Passo a passo de deploy:** [docs/DEPLOY.md](docs/DEPLOY.md).
 **Variáveis de ambiente (todas, com onde cadastrar):** [docs/ENV.md](docs/ENV.md).
+
+**Guia de testes para a apresentação (PDF):** [docs/Guia-Testes-Postman-Cookie-Deploy.pdf](docs/Guia-Testes-Postman-Cookie-Deploy.pdf) — roteiro no Postman, testes de cookie e de deploy automatizado.
+**Coleção do Postman:** [docs/postman/spring-hotel.postman_collection.json](docs/postman/spring-hotel.postman_collection.json) (19 requisições, com asserções e captura automática de token).
 **Teste de deploy e do RabbitMQ:** [docs/TUTORIAL.md](docs/TUTORIAL.md) (seções 8 e 9).
 
 ## Rodar tudo com Docker
@@ -39,8 +42,8 @@ node scripts/check-deploy.mjs https://seu-site.vercel.app   # diagnostico do dep
 ```
 
 - Gateway: `http://localhost:8080`
-- RabbitMQ: `http://localhost:15672` (`guest`/`guest`)
-- Login inicial: `admin@hotel.com` / `admin123`
+- RabbitMQ: `http://localhost:15672` (usuário e senha definidos no `docker-compose.yml`)
+- Administrador inicial: criado no primeiro start a partir de `APP_ADMIN_EMAIL` e `APP_ADMIN_PASSWORD` (veja `.env.example`); em produção **sempre** defina uma senha forte e troque a padrão
 
 Para derrubar: `docker compose down -v`.
 
@@ -67,7 +70,7 @@ As reservas exibem um modal com o desfecho: concluída, recusada (com o motivo d
 
 A reserva pertence a **quem a criou**: o hóspede só vê as próprias reservas (feitas, canceladas ou recusadas); a equipe alterna entre **Minhas reservas** e **Todas**, com a indicação de quem reservou.
 
-O dono da reserva também cadastra os próprios acompanhantes (`name` + `document`), com limite de capacidade do quarto. Para quem não é da equipe o documento volta mascarado (`***.***.***-00`); a recepção vê o valor completo.
+Os acompanhantes (`name` + `document`) são cadastrados **apenas pela equipe** — `ADMIN` e `RECEPCIONISTA` —, com limite de capacidade do quarto. O hóspede vê a lista da própria reserva, mas não pode incluir nem remover ninguém. Para quem não é da equipe o documento volta mascarado (`***.***.***-00`); a recepção vê o valor completo.
 
 A interface usa paleta de primavera (verde folha, flor de cerejeira e sol de manhã), e a tela de login traz um convite ao hóspede em vez de detalhes técnicos da sessão.
 
@@ -108,7 +111,7 @@ cd gateway-service     && mvn spring-boot:run
 ```bash
 curl -c cookies.txt -X POST localhost:8080/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"admin@hotel.com","password":"admin123"}'
+  -d '{"email":"SEU_ADMIN_EMAIL","password":"SUA_SENHA"}'
 
 # Com cookie (ou use -H "Authorization: Bearer TOKEN")
 curl -b cookies.txt localhost:8080/rooms

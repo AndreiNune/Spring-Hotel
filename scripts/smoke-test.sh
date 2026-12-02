@@ -175,15 +175,20 @@ curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
 curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations" \
   | jq -e --arg uid "$GUEST_USER_ID" 'all(.[]; .userId == $uid)' >/dev/null || fail "HOSPEDE viu reservas de outros usuarios"
 
-log "HOSPEDE gerencia acompanhantes da propria reserva e ve documento mascarado"
-GUEST_ADD="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
+log "Equipe cadastra acompanhante; hospede ve o documento mascarado"
+FULL="$(curl -fsS "${AUTH[@]}" "${JSON[@]}" \
   -d '{"name":"Acompanhante Teste","document":"123.456.789-00"}' \
-  "$BASE_URL/reservations/$GUEST_RES_ID/guests")"
-MASKED="$(jq -er '.guests[] | select(.name == "Acompanhante Teste") | .document' <<<"$GUEST_ADD")"
-[[ "$MASKED" == *"*"* ]] || fail "Documento deveria vir mascarado para o hospede, veio $MASKED"
-FULL="$(curl -fsS "${AUTH[@]}" "$BASE_URL/reservations/$GUEST_RES_ID" \
+  "$BASE_URL/reservations/$GUEST_RES_ID/guests" \
   | jq -er '.guests[] | select(.name == "Acompanhante Teste") | .document')"
 [ "$FULL" = "123.456.789-00" ] || fail "Equipe deveria ver o documento completo, veio $FULL"
+MASKED="$(curl -fsS -H "Authorization: Bearer $GUEST_TOKEN" "$BASE_URL/reservations/$GUEST_RES_ID" \
+  | jq -er '.guests[] | select(.name == "Acompanhante Teste") | .document')"
+[[ "$MASKED" == *"*"* ]] || fail "Documento deveria vir mascarado para o hospede, veio $MASKED"
+
+log "HOSPEDE nao pode incluir acompanhante (403)"
+CODE="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GUEST_TOKEN" "${JSON[@]}" \
+  -d '{"name":"Nao Pode","document":"000"}' "$BASE_URL/reservations/$GUEST_RES_ID/guests")"
+[ "$CODE" = 403 ] || fail "Hospede deveria receber 403 ao incluir acompanhante, retornou $CODE"
 
 log "Outro hospede nao pode mexer na reserva alheia"
 INTRUDER_EMAIL="intruso-$(date +%s%N)@hotel.com"
