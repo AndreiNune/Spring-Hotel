@@ -705,7 +705,20 @@ docker run --rm -p 8081:80 `
 # abra http://localhost:8081
 ```
 
-**Opção 3 — não rodar frontend local nenhum:** use o site publicado na Vercel apontando o `/api` para o backend local via túnel.
+**Opção 3 — baixar o build pronto do GitHub Actions** (não precisa de Node nem de npm na máquina):
+
+1. GitHub → aba **Actions** → run mais recente do workflow **CI** → seção **Artifacts**;
+2. baixe `frontend-dist` (zip) e extraia. A pasta extraída é o conteúdo de `front/dist`;
+3. rode o nginx apontando para ela:
+
+```powershell
+docker run --rm -p 8081:80 `
+  -v "CAMINHO_DA_PASTA_EXTRAIDA:/usr/share/nginx/html:ro" `
+  -v "CAMINHO_DO_PROJETO/front/nginx.conf:/etc/nginx/conf.d/default.conf:ro" `
+  --add-host=host.docker.internal:host-gateway nginx:alpine
+```
+
+**Opção 4 — não rodar frontend local nenhum:** use o site publicado na Vercel apontando o `/api` para o backend local via túnel.
 
 Em qualquer opção, o frontend e a API devem parecer **a mesma origem** (proxy no nginx, no Vite ou rewrite na Vercel). Se o navegador chamar `http://IP:8080` direto de uma página em `http://IP:4173`, o cookie `SameSite=Lax` deixa de ser enviado e a sessão só funciona pelo token Bearer.
 

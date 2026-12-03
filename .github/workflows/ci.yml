@@ -55,6 +55,12 @@ jobs:
           cache-dependency-path: front/package-lock.json
       - run: npm ci
       - run: npm run build
+      # publica o build pronto: da para rodar o frontend numa maquina sem Node
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: front/dist
+          retention-days: 7
 
   docker-smoke:
     name: Docker + endpoints
