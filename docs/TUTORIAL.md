@@ -681,6 +681,34 @@ O `localtunnel` mostra uma página pedindo "tunnel password". Ela quer o **IPv4 
 
 > Atenção: essa página de aviso **quebra o rewrite da Vercel**, porque a Vercel recebe HTML em vez de JSON. O `localtunnel` serve para abrir o backend direto no navegador, não para o frontend publicado. Para o frontend na Vercel, use `cloudflared` ou `localhost.run`, que não têm interstitial.
 
+### 9.1.1 Servir o frontend sem o Vite
+
+O Vite só é necessário para desenvolver e para gerar o build. Depois de `npm run build`, a pasta `front/dist` é um site estático e pode ser servida por qualquer coisa.
+
+**Opção 1 — Vite em modo preview** (continua precisando de Node, mas não é o servidor de desenvolvimento):
+
+```powershell
+cd front
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4173
+```
+
+**Opção 2 — contêiner nginx, sem Node na máquina alvo** (o `front/nginx.conf` já faz o fallback da SPA e repassa `/api` para o gateway):
+
+```powershell
+cd front
+npm run build          # rode uma vez na máquina que tiver Node
+docker run --rm -p 8081:80 `
+  -v "${PWD}/dist:/usr/share/nginx/html:ro" `
+  -v "${PWD}/nginx.conf:/etc/nginx/conf.d/default.conf:ro" `
+  --add-host=host.docker.internal:host-gateway nginx:alpine
+# abra http://localhost:8081
+```
+
+**Opção 3 — não rodar frontend local nenhum:** use o site publicado na Vercel apontando o `/api` para o backend local via túnel.
+
+Em qualquer opção, o frontend e a API devem parecer **a mesma origem** (proxy no nginx, no Vite ou rewrite na Vercel). Se o navegador chamar `http://IP:8080` direto de uma página em `http://IP:4173`, o cookie `SameSite=Lax` deixa de ser enviado e a sessão só funciona pelo token Bearer.
+
 ### 9.2 Pela rede local (sem internet)
 
 Serve quando o outro computador está no mesmo Wi-Fi/roteador.
