@@ -155,7 +155,7 @@ export default function RoomsPage() {
           ? "Visão do inventário: todos os quartos cadastrados, a ocupação atual e o histórico de reservas de cada quarto."
           : mode === "available"
             ? `Quartos livres entre ${formatDate(checkIn)} e ${formatDate(checkOut)}.`
-            : "Todos os quartos. Escolha as datas e consulte os livres antes de reservar."}
+            : "Quartos em geral"}
       </p>
 
       <div className="room-grid">
